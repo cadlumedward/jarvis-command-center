@@ -244,7 +244,7 @@
           voice:cfg.grokVoiceId||"eve",
           instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/trace/brain/overview. Never mark payroll paid or change data.",
+            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. If Edward says flag/ticket/task, confirm ticket will be created for right agent. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
             parameters:{type:"object",properties:{tab:{type:"string",
               enum:["overview","funnels","staff","channels","agents","trace","brain"]}},required:["tab"]}}],
@@ -282,7 +282,7 @@
           showHeard(m.transcript||m.delta); setState("listening","Hearing you…");
         }
         else if(m.type==="conversation.item.input_audio_transcription.completed"&&m.transcript){
-          showHeard(m.transcript);
+          showHeard(m.transcript); if(window.Cadlum&&Cadlum.createTicketFromVoice)Cadlum.createTicketFromVoice(m.transcript);
         }
         else if(m.type==="response.function_call_arguments.done"&&m.name==="open_tab"){
           try{const a=JSON.parse(m.arguments||"{}");if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab);}catch(err){}

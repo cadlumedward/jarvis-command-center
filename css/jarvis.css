@@ -407,3 +407,13 @@ body[data-emotion="success"] .mouthSmile,body.celebrate .mouthSmile,body.greetin
 body.sleep .face .eye{animation:none;scale:1 .08}
 body.sleep .mouthSmile{opacity:.55}
 @media(prefers-reduced-motion:reduce){.face .eye{animation:none!important}}
+
+/* Cadlum tickets */
+.ticket{margin:10px 0;padding:14px;border:1px solid rgba(84,216,255,.18);border-radius:16px;background:rgba(4,24,43,.66)}
+.ticket summary{cursor:pointer;color:#eaf7ff;line-height:1.55}
+.ticketActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.ticketActions input,.ticketActions select{background:rgba(2,16,30,.85);color:#eaf7ff;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.ticketActions input{flex:1;min-width:180px}
+.status-open{color:#9fe6ff}.status-checking{color:#ffd9a0}.status-responded{color:#c8b8ff}.status-done{color:#9fe6c8}.status-blocked{color:#ffb3ab}
+
+.pipeline{margin:8px 0;padding:12px;border:1px solid rgba(84,216,255,.14);border-radius:14px;background:rgba(4,24,43,.45);line-height:2}.stageOn{color:#9fe6c8;border-color:rgba(55,224,139,.55)}

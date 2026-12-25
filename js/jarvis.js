@@ -184,6 +184,7 @@ function showTab(name){
   const panel = $("#panel");
   if(openTab === name){ closePanel(); return; }
   openTab = name;
+  try{ localStorage.setItem("cadlumOpenTab", name); }catch(e){}
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   $("#panelTitle").textContent = name;
   $("#panelBody").innerHTML = VIEWS[name]();
@@ -207,6 +208,7 @@ function showTab(name){
 }
 function closePanel(){
   openTab = null;
+  try{ localStorage.removeItem("cadlumOpenTab"); }catch(e){}
   $("#panel").hidden = true;
   document.body.classList.remove("panelOpen");
   $$("#tabs button").forEach(b => b.classList.remove("on"));
@@ -231,13 +233,31 @@ addEventListener("keydown", e => { if(e.key === "Escape") closePanel(); });
   }, {passive:true});
 })();
 
-/* ---------- enter gate ---------- */
-$("#enterBtn").onclick = () => {
+/* ---------- enter gate: persisted entered state + open tab (preview only, NOT security) ---------- */
+function enterApp(restoreTab){
   $("#authGate").hidden = true;
   $("#app").hidden = false;
   $("#asOf").textContent = "Snapshot " + S.asOf + " · read-only";
+  if(restoreTab && VIEWS[restoreTab] && openTab !== restoreTab) showTab(restoreTab);
+}
+$("#enterBtn").onclick = () => {
+  try{ localStorage.setItem("cadlumEntered", "1"); }catch(e){}
+  let saved = null; try{ saved = localStorage.getItem("cadlumOpenTab"); }catch(e){}
+  enterApp(saved);
   $("#cmd").focus();
 };
+$("#lockBtn").onclick = () => {
+  try{ localStorage.removeItem("cadlumEntered"); localStorage.removeItem("cadlumOpenTab"); }catch(e){}
+  closePanel();
+  $("#app").hidden = true;
+  $("#authGate").hidden = false;
+};
+/* refresh restore: skip gate, reopen last tab */
+(function restoreEntered(){
+  let entered = null, saved = null;
+  try{ entered = localStorage.getItem("cadlumEntered"); saved = localStorage.getItem("cadlumOpenTab"); }catch(e){}
+  if(entered === "1") enterApp(saved);
+})();
 
 /* ---------- commands: text + voice ---------- */
 function answer(q){

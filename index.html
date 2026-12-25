@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadlum AI — Command Center</title>
 <meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
-<link rel="stylesheet" href="css/jarvis.css?v=4">
+<link rel="stylesheet" href="css/jarvis.css?v=5">
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
@@ -126,6 +126,7 @@
         <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
       </button>
       <input id="cmd" type="text" autocomplete="off" placeholder="Ask Cadlum AI anything…  rem payroll · pending audit · next post · blockers">
+      <button id="voiceMode" type="button" title="Voice mode: Browser / Grok TTS / Grok Live">Browser voice</button>
       <span id="voiceState">Voice standby</span>
       <button id="sendBtn" type="button" title="Send" aria-label="Send">
         <svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg>
@@ -136,6 +137,8 @@
 </div>
 
 <script src="data/snapshot.js?v=3"></script>
-<script src="js/jarvis.js?v=4"></script>
+<script src="data/config.js?v=1"></script>
+<script src="js/jarvis.js?v=5"></script>
+<script src="js/grok-voice.js?v=1"></script>
 </body>
 </html>

@@ -258,14 +258,17 @@ function send(voice){
   const a = answer(q);
   const box = $("#answer"); box.hidden = false; box.textContent = a.text;
   if(a.tab) showTab(a.tab); else if(/home|close/i.test(q)) closePanel();
-  if(voice && window.speechSynthesis){
-    speechSynthesis.cancel();
-    speechSynthesis.speak(new SpeechSynthesisUtterance(a.text));
+  if(voice){
+    if(window.CadlumVoice) CadlumVoice.speak(a.text); /* Grok TTS or browser fallback */
+    else if(window.speechSynthesis){ speechSynthesis.cancel();
+      speechSynthesis.speak(new SpeechSynthesisUtterance(a.text)); }
   }
 }
 $("#sendBtn").onclick = () => send(false);
 $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
+window.Cadlum = {answer, showTab, closePanel};
 $("#micBtn").onclick = () => {
+  if(window.CadlumVoice && CadlumVoice.mode === "grok-live"){ CadlumVoice.toggleLive(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ $("#voiceState").textContent = "Voice: use Chrome"; return; }
   const r = new SR(); r.lang = "en-PH";

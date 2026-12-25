@@ -16,3 +16,7 @@ Static seed in `data/snapshot.js` (Dec 25 verified aggregates). Live via serverl
 
 ## Muse accounts
 No direct Muse API. Integration = shared records: Brain `00/HANDOFF.md` §6, Central Metrics `05_Credit_Handoff_Log`, Muse connection sync. Each Muse writes status/blockers there; Cadlum AI reads via proxy/Drive.
+
+## Grok voice
+Browser voice default. Grok TTS + Grok Live realtime via Cloudflare Worker proxy — see `docs/GROK-VOICE.md`.
+Paid Grok subscription ≠ xAI API key; key is a Worker secret (`XAI_API_KEY`), never in repo.

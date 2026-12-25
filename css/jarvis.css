@@ -123,6 +123,8 @@ footer{position:relative;z-index:6;padding:8px 26px 14px;display:flex;flex-direc
 #micBtn svg,#sendBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #micBtn.listening{color:#fff;background:rgba(200,60,80,.5);animation:pulse 1.2s infinite}
 #voiceState{color:var(--muted);font-size:11px;letter-spacing:1px;white-space:nowrap}
+#voiceMode{border-radius:999px;padding:7px 12px;font-size:11px;letter-spacing:1px;white-space:nowrap;color:#9fe6ff}
+#voiceMode.grok{border-color:var(--cyan);background:rgba(20,95,143,.5);color:#fff}
 .footLine{margin:0;color:var(--muted);font-size:10.5px;letter-spacing:5px}
 .footLine i{color:var(--cyan);font-style:normal}
 #footState{color:#37e08b}
@@ -137,7 +139,7 @@ footer{position:relative;z-index:6;padding:8px 26px 14px;display:flex;flex-direc
   border-right:0;padding:6px;gap:2px;background:rgba(4,20,38,.82);border-radius:20px}
  #tabs button{min-width:52px;padding:8px 6px;font-size:9.5px}#tabs svg{width:20px;height:20px}
  #panel{top:64px;left:12px;right:12px;bottom:172px;width:auto}
- footer{padding:6px 12px 10px}#voiceState{display:none}
+ footer{padding:6px 12px 10px}#voiceState{display:none}#voiceMode{padding:6px 8px;font-size:10px}
  .planet.p1{right:6vw}.planet.p2{left:7vw}
 }
 @media(prefers-reduced-motion:reduce){

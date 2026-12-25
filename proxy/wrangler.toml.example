@@ -1,0 +1,7 @@
+name = "cadlum-grok-voice"
+main = "grok-worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://cadlumedward.github.io"
+# XAI_API_KEY: set with `wrangler secret put XAI_API_KEY` — never write it here.

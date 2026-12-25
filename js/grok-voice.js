@@ -8,7 +8,7 @@
   const state = $("#voiceState"), mic = $("#micBtn"), foot = $("#footState");
   let audio=null, ws=null, micStream=null, actx=null, playAt=0, proc=null, srcNode=null;
   let meterRaf=0, meterAnalyser=null, fallbackRec=null, fallbackStream=null, pendingText="";
-  let converse=false, recTimer=0, recRetries=0, recStopping=false, lastFallback=false;
+  let converse=false, recTimer=0, recRetries=0, recStopping=false, lastFallback=false, talkTimer=0, talkRaf=0;
 
   function setState(kind,label){
     document.body.dataset.voice = kind;
@@ -24,7 +24,23 @@
     const box=$("#heard"); if(!box) return;
     box.hidden=!text; box.textContent=text ? "“"+text+"”" : "";
   }
-  function idle(){ setState("idle","Tap to talk to Cadlum AI"); }
+  function idle(){ setTalk(0); setState("idle","Tap to talk to Cadlum AI"); }
+  function setTalk(v){ document.documentElement.style.setProperty("--talk", Math.max(0,Math.min(1,v)).toFixed(2)); }
+  function stopTalkSim(){ clearInterval(talkTimer); talkTimer=0; if(talkRaf)cancelAnimationFrame(talkRaf); talkRaf=0; setTalk(0); }
+  function talkSim(text){ /* fallback syllable timing: vowels open, consonants close */
+    stopTalkSim(); const words=String(text||"").split(/\s+/).filter(Boolean); let i=0;
+    talkTimer=setInterval(()=>{ const w=words[Math.min(words.length-1,Math.floor(i/3))]||"";
+      const ch=(w[i%Math.max(1,w.length)]||"").toLowerCase();
+      setTalk(/[aeiou]/.test(ch)? .75+Math.random()*.25 : /[bmp]/.test(ch)? .05 : .3+Math.random()*.35); i++; },95);
+  }
+  function talkAnalyser(streamNode){ stopTalkSim(); try{
+      const an=actx.createAnalyser(); an.fftSize=256; streamNode.connect(an);
+      const d=new Uint8Array(an.frequencyBinCount); let last=0;
+      const tick=t=>{ talkRaf=requestAnimationFrame(tick); if(t-last<45)return; last=t;
+        an.getByteTimeDomainData(d); let sum=0; for(let i=0;i<d.length;i++){const v=(d[i]-128)/128;sum+=v*v;}
+        setTalk(Math.min(1,Math.sqrt(sum/d.length)*5)); };
+      talkRaf=requestAnimationFrame(tick);
+    }catch(e){ talkSim(""); } }
 
   /* mic level -> waveform bars (transform only, throttled) */
   function startMeter(stream){
@@ -57,8 +73,8 @@
     if(!window.speechSynthesis){ if(onDone)onDone(); else idle(); return; }
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);
-    const done=()=>{ if(onDone)onDone(); else idle(); };
-    u.onstart=()=>setState("speaking","Cadlum AI speaking");
+    const done=()=>{ stopTalkSim(); if(onDone)onDone(); else idle(); };
+    u.onstart=()=>{setState("speaking","Cadlum AI speaking");talkSim(text);};
     u.onend=done; u.onerror=done;
     speechSynthesis.speak(u);
   }
@@ -73,8 +89,11 @@
       const url=URL.createObjectURL(await r.blob());
       if(audio){audio.pause();URL.revokeObjectURL(audio.src);}
       audio=new Audio(url);
-      audio.onplay=()=>setState("speaking","Cadlum AI speaking");
-      audio.onended=()=>{URL.revokeObjectURL(url);if(onDone)onDone();else idle();};
+      audio.onplay=()=>{setState("speaking","Cadlum AI speaking");
+        try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+          const src=actx.createMediaElementSource(audio); src.connect(actx.destination); talkAnalyser(src);
+        }catch(e){talkSim(text);}};
+      audio.onended=()=>{stopTalkSim();URL.revokeObjectURL(url);if(onDone)onDone();else idle();};
       await audio.play();
     }catch(e){ browserSpeak(text,onDone); }
   }
@@ -188,6 +207,9 @@
     const raw=atob(base64),n=raw.length>>1,buf=actx.createBuffer(1,n,24000),ch=buf.getChannelData(0);
     for(let i=0;i<n;i++){let v=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);ch[i]=(v>32767?v-65536:v)/32768;}
     const src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);
+    let sum=0;for(let i=0;i<n;i++)sum+=ch[i]*ch[i];
+    setTalk(Math.min(1,Math.sqrt(sum/Math.max(1,n))*5));
+    clearTimeout(talkTimer);talkTimer=setTimeout(()=>setTalk(0),180);
     playAt=Math.max(playAt,actx.currentTime);src.start(playAt);playAt+=buf.duration;
   }
   function stopLive(){
@@ -195,7 +217,7 @@
     if(proc){try{proc.disconnect();}catch(e){}proc=null;}
     if(srcNode){try{srcNode.disconnect();}catch(e){}srcNode=null;}
     if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
-    stopMeter(); pendingText=""; idle();
+    stopMeter(); stopTalkSim(); pendingText=""; idle();
   }
   function sendRealtimeText(text){
     if(!ws||ws.readyState!==1)return false;

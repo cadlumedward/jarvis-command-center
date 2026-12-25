@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadlum AI — Command Center</title>
 <meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
-<link rel="stylesheet" href="css/jarvis.css?v=12">
+<link rel="stylesheet" href="css/jarvis.css?v=13">
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
@@ -114,10 +114,17 @@
           <g class="robotHead">
           <path d="M300 42 C356 42 388 88 386 148 C384 206 352 262 300 276 C248 262 216 206 214 148 C212 88 244 42 300 42 Z" fill="url(#armor)"/>
           <path d="M300 66 C344 66 368 102 366 150 C364 198 340 242 300 254 C260 242 236 198 234 150 C232 102 256 66 300 66 Z" fill="url(#visor)"/>
-          <ellipse class="eye eyeL" cx="272" cy="158" rx="10" ry="16" fill="#54d8ff"/>
-          <ellipse class="eye eyeR" cx="328" cy="158" rx="10" ry="16" fill="#54d8ff"/>
-          <path class="happyEyes" d="M258 162 C266 148 278 148 286 162 M314 162 C322 148 334 148 342 162" fill="none" stroke="#54d8ff" stroke-width="4" stroke-linecap="round"/>
-          <path class="mouth" d="M252 210 C272 234 328 234 348 210" fill="none" stroke="#54d8ff" stroke-width="2.4" stroke-linecap="round"/>
+          <g class="face">
+            <ellipse class="cheek cheekL" cx="250" cy="190" rx="13" ry="7"/>
+            <ellipse class="cheek cheekR" cx="350" cy="190" rx="13" ry="7"/>
+            <g class="eye eyeL"><ellipse class="pupil" cx="272" cy="158" rx="13" ry="19"/><circle class="sparkle" cx="267" cy="150" r="4.5"/><circle class="sparkle small" cx="277" cy="166" r="2.2"/></g>
+            <g class="eye eyeR"><ellipse class="pupil" cx="328" cy="158" rx="13" ry="19"/><circle class="sparkle" cx="323" cy="150" r="4.5"/><circle class="sparkle small" cx="333" cy="166" r="2.2"/></g>
+            <path class="happyEyes" d="M256 164 C264 148 280 148 288 164 M312 164 C320 148 336 148 344 164" fill="none" stroke-width="5" stroke-linecap="round"/>
+            <path class="mouthSmile" d="M284 202 C292 212 308 212 316 202" fill="none" stroke-width="4" stroke-linecap="round"/>
+            <ellipse class="mouthTalk" cx="300" cy="206" rx="10" ry="8"/>
+            <ellipse class="mouthO" cx="300" cy="206" rx="7" ry="9"/>
+            <path class="mouthThink" d="M290 207 C296 203 304 203 310 207" fill="none" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
           <ellipse cx="268" cy="104" rx="26" ry="42" fill="#ffffff" opacity=".28" transform="rotate(-18 268 104)"/>
           </g>
         </g>
@@ -177,6 +184,6 @@
 <script src="data/snapshot.js?v=5"></script>
 <script src="data/config.js?v=2"></script>
 <script src="js/jarvis.js?v=12"></script>
-<script src="js/grok-voice.js?v=4"></script>
+<script src="js/grok-voice.js?v=5"></script>
 </body>
 </html>

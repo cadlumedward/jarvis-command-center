@@ -381,3 +381,29 @@ body.sleep #heroHint{opacity:.45}
  body.greeting #robotWrap,body.celebrate #robotWrap,body[data-voice="speaking"] #robotWrap{animation:none!important;transform:none!important}
  .shootingStar,.starTrail circle{opacity:0!important}
 }
+
+/* Cute animated face: sparkle eyes, look-around, blink, lip-sync mouth */
+:root{--talk:0}
+.face .cheek{fill:#ffb7c9;opacity:.38}
+.face .pupil{fill:#12384f}
+.face .sparkle{fill:#fff}
+.face .eye{transform-box:fill-box;transform-origin:center;animation:eyeLook 7s ease-in-out infinite,blinkCute 4.8s ease-in-out infinite}
+.face .eyeR{animation-delay:.06s,.06s}
+@keyframes eyeLook{0%,18%,100%{translate:0 0}28%,42%{translate:-5px 1px}55%,70%{translate:5px -1px}82%,90%{translate:0 -3px}}
+@keyframes blinkCute{0%,91%,100%{scale:1 1}94%,96%{scale:1 .08}}
+.happyEyes{stroke:#12384f;opacity:0;transition:opacity .2s}
+.mouthSmile,.mouthThink{stroke:#12384f;transition:opacity .18s}
+.mouthTalk,.mouthO{fill:#12384f;opacity:0;transform-box:fill-box;transform-origin:center;transition:opacity .12s}
+body[data-voice="listening"] .mouthSmile,body[data-voice="speaking"] .mouthSmile,body[data-voice="thinking"] .mouthSmile,body[data-emotion="success"] .mouthSmile{opacity:0}
+body[data-voice="listening"] .mouthO{opacity:1;scale:calc(.75 + var(--level)*.45) calc(.75 + var(--level)*.55)}
+body[data-voice="thinking"] .mouthThink{opacity:1}
+.mouthThink{opacity:0}
+body[data-voice="thinking"] .face .eye{animation:none;translate:7px -4px}
+body[data-voice="speaking"] .mouthTalk{opacity:1;scale:calc(.55 + var(--talk)*.75) calc(.18 + var(--talk)*1.45)}
+body[data-emotion="success"] .face .eye,body.celebrate .face .eye,body.greeting .face .eye{opacity:0}
+body[data-emotion="success"] .happyEyes,body.celebrate .happyEyes,body.greeting .happyEyes{opacity:1}
+body[data-emotion="success"] .mouthSmile,body.celebrate .mouthSmile,body.greeting .mouthSmile{opacity:1;scale:1.25}
+.mouthSmile{transform-box:fill-box;transform-origin:center}
+body.sleep .face .eye{animation:none;scale:1 .08}
+body.sleep .mouthSmile{opacity:.55}
+@media(prefers-reduced-motion:reduce){.face .eye{animation:none!important}}

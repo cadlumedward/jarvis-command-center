@@ -132,6 +132,13 @@ function funnelHTML(f){
     }).join("")}<p class="fnote">${esc(f.note)}</p></div>`;
 }
 
+let taskDrafts=[]; try{taskDrafts=JSON.parse(localStorage.getItem("cadlumTaskDrafts")||"[]")}catch(e){}
+if(!Array.isArray(taskDrafts))taskDrafts=[];
+function saveTasks(){try{localStorage.setItem("cadlumTaskDrafts",JSON.stringify(taskDrafts.slice(0,30)))}catch(e){}}
+function assignAgent(q){q=q.toLowerCase(); if(/audit|check|verify|payroll|claude/.test(q)&&/audit|verify|check/.test(q))return"Claude auditor"; if(/rem|kusina|beauty|pet|yie/.test(q))return"REM"; if(/dashboard|metric|director|grok/.test(q))return"Director / Grok"; if(/staging|bug|fix|code/.test(q))return"KuyzMacz"; return"REM";}
+function approvalGate(q){return /post|deploy|mark paid|payroll|role|delete|send|email|message|buy|pay /.test(q.toLowerCase())?"Edward approval required":"Read-only / prepare only";}
+function createTaskDraft(q){const t={id:"CAD-"+Date.now().toString(36).toUpperCase(),command:q.slice(0,240),agent:assignAgent(q),status:"Draft — export to Brain queue",gate:approvalGate(q),created:new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",hour12:true})};taskDrafts.unshift(t);taskDrafts=taskDrafts.slice(0,30);saveTasks();return t;}
+function taskMarkdown(){return "# Cadlum Task Queue Export\n\n"+taskDrafts.map(t=>`## ${t.id} — ${t.status}\n- Command: ${t.command}\n- Assigned: ${t.agent}\n- Gate: ${t.gate}\n- Created: ${t.created} PH\n- Next: Agent checks Brain queue at next block, verifies live, writes result + trace to Brain.\n`).join("\n");}
 const VIEWS = {
   overview: () => `
     <div class="grid reveal">
@@ -177,8 +184,15 @@ const VIEWS = {
   agents: () => `
     <p class="muted reveal">Cadlum AI registry — every agent working behind Cadlum AI. Status is registry/sync state, not a live ping.</p>
     <div class="grid">${S.agents.map(a=>
-      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span></div>`).join("")}
+      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span><br><span class="muted">Check-in: ${esc(a.checkin||"—")} · Credits: ${esc(a.credits||"—")}</span></div>`).join("")}
     </div>
+    ${sec("No-pay connector hub")}
+    <p class="reveal"><b>${esc(S.hub.mode)}</b> · Queue: ${esc(S.hub.queue)}<br>Blocks PH: ${S.hub.blocks.map(esc).join(" · ")}<br>Relay: ${esc(S.hub.relay)}</p>
+    ${sec("Local task drafts")}
+    ${taskDrafts.length?table(["ID","Command","Agent","Gate","Status"],taskDrafts.map(t=>[t.id,t.command,t.agent,t.gate,t.status])):`<p class="muted reveal">No drafts yet. Say “task: audit REM videos” or any unknown command creates a draft.</p>`}
+    <div class="reveal"><button type="button" onclick="Cadlum.exportTasks()">Export queue .md</button> <button type="button" onclick="Cadlum.copyTasks()">Copy queue</button> <button type="button" onclick="Cadlum.clearTasks()">Clear drafts</button></div>
+    ${sec("Approval gates")}
+    <p class="reveal">${S.hub.gates.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}<br><span class="muted">Read-only auto. Actions above stop for Edward yes.</span></p>
     ${sec("How Cadlum AI reaches them")}
     <p class="reveal">No direct Muse / Claude API exists. Cadlum AI coordinates through the shared Brain:
     <b>HANDOFF.md §6</b> (exact state) + <b>05_Credit_Handoff_Log</b> (3-line handover) + Muse connection sync records.
@@ -310,6 +324,7 @@ $("#lockBtn").onclick = () => {
 function answer(raw){
   const heard = String(raw||"").trim();
   const q = heard.toLowerCase();
+  if(q.startsWith("task")||q.includes("assign")||q.includes("queue")){const t=createTaskDraft(heard);return{tab:"agents",text:`Task draft ${t.id} created for ${t.agent}. ${t.gate}. Export it from Agents tab to Brain queue.`};}
   if(q.includes("rem") && (q.includes("pay") || q.includes("salary")))
     return {tab:"staff", text:`REM pending $${S.lanes.rem.pendingPayUSD.toFixed(2)} — Mimipot $8.70, Maica $2.25. Approved-only $0.075/video. Mark Paid = Edward only.`};
   if(q.includes("funnel") || q.includes("sales") || q.includes("click"))
@@ -346,7 +361,7 @@ function answer(raw){
     return {tab:null, text:"Got it. What next?"};
   if(/^(no|hindi|wala)$/.test(q))
     return {tab:null, text:"Okay, I’ll stay here. Tap the mic when you’re ready."};
-  return {tab:null, text:`I heard “${heard}”. I don’t have a live answer for that yet — ask me about payroll, audit, funnels, posting, staff, credits, or blockers.`};
+  const t=createTaskDraft(heard); return {tab:"agents", text:`I heard “${heard}”. Task draft ${t.id} queued locally for ${t.agent} — export from Agents tab to Brain. ${t.gate}.`};
 }
 /* ---------- step trace (Kalmex-style reply visualization) ---------- */
 let traceLog = [];
@@ -355,6 +370,7 @@ if(!Array.isArray(traceLog)) traceLog = [];
 let traceSeq = 0;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 function classify(q, a){
+  if(/task|assign|queue/.test(q)) return {intent:"Create task draft", source:"Brain task queue protocol"};
   if(/rem.*(pay|salary)/.test(q)) return {intent:"REM payroll", source:"Sheets snapshot · Staff"};
   if(/funnel|sales|click/.test(q)) return {intent:"Funnels", source:"Funnels"};
   if(/pending|audit/.test(q)) return {intent:"Pending audit", source:"Sheets snapshot · Audit"};
@@ -394,6 +410,7 @@ async function runTrace(q, inputKind, voice){
     {label:"Model", detail:grokWanted ? "Cadlum AI Live" : "Browser", status:"pending"}
   ];
   if(grokWanted && !worker) steps.push({label:"Fallback", detail:"Browser voice", status:"pending"});
+  steps.push({label:"Queue", detail:meta.intent==="unknown"||/task/i.test(meta.intent)?"local draft":"—", status:"pending"});
   steps.push({label:"Answer", detail:a.tab ? "open "+a.tab : "reply", status:"pending"});
   renderTrace(steps);
   const set = async (i,status) => { if(seq!==traceSeq) return false;
@@ -407,6 +424,7 @@ async function runTrace(q, inputKind, voice){
     if(!await set(idx++,"fail")) return null;      /* red: Grok not configured */
     if(!await set(idx++,"fallback")) return null;  /* amber: browser takes over */
   } else if(!await set(idx++,"ok")) return null;
+  if(!await set(idx++,"ok")) return null; /* queue */
   /* answer/action */
   const box = $("#answer"); box.hidden = false; box.textContent = a.text;
   if(a.tab) showTab(a.tab); else if(/home|close/i.test(q)) closePanel();
@@ -473,7 +491,10 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   ["#heard","#answer"].forEach(sel=>{const el=$(sel);if(el)new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});});
   sync();
 })();
-window.Cadlum = {answer, showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
+window.Cadlum = {answer, taskDrafts:()=>taskDrafts, createTaskDraft,
+  exportTasks:()=>{const b=new Blob([taskMarkdown()],{type:"text/markdown"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="cadlum-task-queue.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);},
+  copyTasks:async()=>{try{await navigator.clipboard.writeText(taskMarkdown());}catch(e){}},
+  clearTasks:()=>{taskDrafts=[];saveTasks();if(openTab==="agents")showTabRefresh("agents");}, showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
   traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
 $("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };
 $("#micBtn").onclick = () => {

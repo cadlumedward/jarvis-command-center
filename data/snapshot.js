@@ -20,12 +20,12 @@ window.CADLUM_SNAPSHOT = {
   dec26:[{slot:"09:30",kusina:"Egg Whisk",beauty:"Simple Refreshing Facial Wash",pet:"Wassupet Dry Shampoo"},
          {slot:"12:30",kusina:"Wooden Kitchen Utensil Set",beauty:"Celeteque Brightening Facial Wash",pet:"HOLD — no 2nd video"}],
   agents:[
-    {name:"REM",role:"REM / Yie Ang Dedicated Desk · acting continuity",status:"Active",access:"Brain 12 · REM sheets · Kusina/Beauty/Pet · Yie FB/IG/Threads",via:"This Cadlum AI desk"},
-    {name:"Director",role:"Director · Dashboards · Central Metrics · Payroll coordination",status:"Conserving credits → Jan 1, 3:49 PM PH",access:"Brain · dashboards · metrics · payroll coordination",via:"Brain HANDOFF §6"},
-    {name:"KuyzMacz",role:"Muse #1 · Relay #1 · audit / staging support",status:"Standby",access:"Brain · GitHub · dashboards (staging-first)",via:"Credit relay ≤15% / 2 failures"},
-    {name:"Director Muse",role:"Muse #3 · Relay #2 · Overflow & Support Desk",status:"Standby · connected",access:"Work data freely: dashboards, staff, payroll, videos, Brain",via:"Muse connection + Brain sync"},
-    {name:"Claude",role:"Relay #3 · auditor / checker",status:"Standby",access:"Brain records · audit findings",via:"Brain HANDOFF §6"},
-    {name:"Grok",role:"Voice + realtime conversation backend",status:"Connected via Worker",access:"Cadlum AI voice only · no Brain/staff data",via:"Cloudflare Worker · secret server-side"}],
+    {name:"REM",role:"REM / Yie Ang Dedicated Desk · acting continuity",status:"Active",access:"Brain 12 · REM sheets · Kusina/Beauty/Pet · Yie FB/IG/Threads",via:"This Cadlum AI desk",checkin:"Every block",credits:"40% Dec25" },
+    {name:"Director",role:"Director · Dashboards · Central Metrics · Payroll coordination",status:"Conserving credits → Jan 1, 3:49 PM PH",access:"Brain · dashboards · metrics · payroll coordination",via:"Brain HANDOFF §6",checkin:"Jan 1 handback",credits:"Conserving"},
+    {name:"KuyzMacz",role:"Muse #1 · Relay #1 · audit / staging support",status:"Standby",access:"Brain · GitHub · dashboards (staging-first)",via:"Credit relay ≤15% / 2 failures",checkin:"Relay trigger",credits:"Report at check-in"},
+    {name:"Director Muse",role:"Muse #3 · Relay #2 · Overflow & Support Desk",status:"Standby · connected",access:"Work data freely: dashboards, staff, payroll, videos, Brain",via:"Muse connection + Brain sync",checkin:"Relay / overflow",credits:"Report at check-in"},
+    {name:"Claude",role:"Relay #3 · auditor / checker",status:"Standby",access:"Brain records · audit findings",via:"Brain HANDOFF §6",checkin:"Audit request",credits:"Auditor"},
+    {name:"Grok",role:"Voice + realtime conversation backend",status:"Connected via Worker",access:"Cadlum AI voice only · no Brain/staff data",via:"Cloudflare Worker · secret server-side",checkin:"Voice realtime",credits:"xAI API connected"}],
   blockers:["Apps Script backend access (live staff/payroll API)","Pet 2nd video + personal backup graphics",
     "IG professional-account decision","7 Julius approved w/o Earnings row + 3 duplicate Earnings IDs",
     "REM QA Labeler unassigned","Owner logged-in dashboard retest"],
@@ -39,6 +39,7 @@ window.CADLUM_SNAPSHOT = {
     payroll:{label:"Payroll (REM)",note:"Mark Paid = Edward only. Staff system maintenance until Jan 3, testers only.",
       stages:[["Approved videos",146],["Pending pay","$10.95"],["Paid","$0"]]}
   },
+  hub:{mode:"No-pay connector hub",queue:"Brain 00 CADLUM-TASK-QUEUE.md + Brain 12 protocol",blocks:["05:00 audit","09:30 Slot #1 + queue","12:30 Slot #2 + queue","22:30 metrics","23:30 audit + sync"],relay:"REM → KuyzMacz → Director Muse → Claude auditor → Grok/Director Jan 1",gates:["Post / deploy","Mark Paid / payroll","Role change","Delete","External send","Money / account safety"]},
   brain:{ root:"https://drive.google.com/drive/folders/1Xp46HcESIyQMzsafRPY46YpMUFiSbR8u",
     owner:"https://cadlumedward.github.io/owner/", staff:"https://cadlumedward.github.io/staff/",
     staffRem:"https://cadlumedward.github.io/staff/?ws=rem" }

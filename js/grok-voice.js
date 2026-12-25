@@ -321,6 +321,11 @@
         output=await Cadlum.updateTicketTool(a);
         const box=$("#answer"); if(box&&output.message){box.hidden=false;box.textContent=output.message;}
       }
+      else if(m.name==="get_credit_balance"){
+        if(!window.Cadlum||!Cadlum.getCreditBalanceTool)throw new Error("credit tool unavailable");
+        output=await Cadlum.getCreditBalanceTool(a);
+        const box=$("#answer"); if(box&&output.message){box.hidden=false;box.textContent=output.message;}
+      }
       else if(m.name==="create_ticket"){
         if(!window.Cadlum||!Cadlum.createTicketTool)throw new Error("ticket tool unavailable");
         output=await Cadlum.createTicketTool(a); /* creates CI ticket + Brain sync, returns real ID */
@@ -356,7 +361,7 @@
           voice:cfg.grokVoiceId||"eve",
           instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. When Edward asks status/progress of a CI ticket, you MUST call get_ticket_status with its ticket_id and voice back the returned status; never guess status. When Edward or an agent reports a ticket finished, resolved, in progress, or blocked (with blocker), you MUST call update_ticket_status; blockers route to assigned agent and Edward is notified. At session start, if ticket update notifications are provided, briefly tell Edward finished/blocked updates first. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
+            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. When Edward asks status/progress of a CI ticket, you MUST call get_ticket_status with its ticket_id and voice back the returned status; never guess status. When Edward or an agent reports a ticket finished, resolved, in progress, or blocked (with blocker), you MUST call update_ticket_status; blockers route to assigned agent and Edward is notified. At session start, if ticket update notifications are provided, briefly tell Edward finished/blocked updates first. When Edward asks credits, balance, quota, usage or spend, you MUST call get_credit_balance and voice back only returned numbers, honestly saying unavailable providers. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
             parameters:{type:"object",properties:{tab:{type:"string",
               enum:["overview","funnels","staff","channels","agents","tickets","trace","brain"]}},required:["tab"]}},
@@ -379,7 +384,10 @@
               response:{type:"string",description:"Result or update note"},
               blocker:{type:"string",description:"Blocker detail when blocked"},
               agent:{type:"string",enum:["REM","Director Muse","KuyzMacz","Director","Claude"]}},
-             required:["ticket_id","status"]}}],
+             required:["ticket_id","status"]}},
+           {type:"function",name:"get_credit_balance",
+            description:"Get real provider credit balance/spend via server-side Worker: xAI prepaid balance, OpenAI/Anthropic month spend where admin keys configured, Muse unavailable honestly. Call when Edward asks credits/balance/quota/usage/spend.",
+            parameters:{type:"object",properties:{provider:{type:"string",enum:["all","xai","openai","anthropic","muse"]}}}}],
           tool_choice:"auto",
           turn_detection:{type:"server_vad"}}}));
         connecting=false; reconnectDelay=800; tokenFails=0;

@@ -78,6 +78,44 @@ export default {
           agent:d.agent||d.assigned_agent||"",priority:d.priority||"",response:d.response||"",source:"Brain"});
       }catch(e){ return json({ok:false,ticket_id:id,error:"ticket read failed",detail:String(e.message||e).slice(0,200)},502); }
     }
+    if (url.pathname==="/credits" && req.method==="GET") {
+      if (origin && origin!==allowed) return json({error:"origin not allowed"},403);
+      const now=new Date(), monthStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1);
+      const providers={};
+      /* xAI: real prepaid balance, Management key + team id (server-side secrets only) */
+      if(env.XAI_MANAGEMENT_KEY&&env.XAI_TEAM_ID){try{
+        const r=await fetch(`https://management-api.x.ai/v1/billing/teams/${encodeURIComponent(env.XAI_TEAM_ID)}/prepaid/balance`,
+          {headers:{Authorization:`Bearer ${env.XAI_MANAGEMENT_KEY}`}});
+        const d=await r.json().catch(()=>({}));
+        providers.xai=r.ok?{available:true,balance_usd:Number(d.total?.val??d.total??0)/100,unit:"USD prepaid"}
+          :{available:false,error:"xAI billing "+r.status};
+      }catch(e){providers.xai={available:false,error:"xAI billing unreachable"};}}
+      else providers.xai={available:false,error:"needs Worker secrets XAI_MANAGEMENT_KEY + XAI_TEAM_ID"};
+      /* OpenAI: no balance API; Admin key costs this month */
+      if(env.OPENAI_ADMIN_KEY){try{
+        const r=await fetch(`https://api.openai.com/v1/organization/costs?start_time=${Math.floor(monthStart/1000)}&bucket_width=1d&limit=31`,
+          {headers:{Authorization:`Bearer ${env.OPENAI_ADMIN_KEY}`}});
+        const d=await r.json().catch(()=>({}));let total=0;
+        for(const b of d.data||[])for(const x of b.results||[])total+=Number(x.amount?.value||0);
+        providers.openai=r.ok?{available:true,month_spend_usd:total,balance_usd:null,note:"OpenAI exposes spend, not remaining balance"}
+          :{available:false,error:"OpenAI costs "+r.status};
+      }catch(e){providers.openai={available:false,error:"OpenAI unreachable"};}}
+      else providers.openai={available:false,error:"needs Worker secret OPENAI_ADMIN_KEY"};
+      /* Anthropic: no balance API; Admin key cost report this month (cents string) */
+      if(env.ANTHROPIC_ADMIN_KEY){try{
+        const qs=new URLSearchParams({starting_at:new Date(monthStart).toISOString(),ending_at:now.toISOString()});
+        const r=await fetch(`https://api.anthropic.com/v1/organizations/cost_report?${qs}`,
+          {headers:{"x-api-key":env.ANTHROPIC_ADMIN_KEY,"anthropic-version":"2023-06-01"}});
+        const d=await r.json().catch(()=>({}));let cents=0;
+        const walk=o=>{if(!o||typeof o!=="object")return;if(o.amount!==undefined&&typeof o.amount!=="object")cents+=Number(o.amount)||0;Object.values(o).forEach(walk);};
+        walk(d.data||d);
+        providers.anthropic=r.ok?{available:true,month_spend_usd:cents/100,balance_usd:null,note:"Anthropic exposes spend, not remaining balance"}
+          :{available:false,error:"Anthropic cost "+r.status};
+      }catch(e){providers.anthropic={available:false,error:"Anthropic unreachable"};}}
+      else providers.anthropic={available:false,error:"needs Worker secret ANTHROPIC_ADMIN_KEY"};
+      providers.muse={available:false,error:"No Muse credit-balance API; check Muse subscription/usage in app"};
+      return json({ok:true,providers,checked_at:now.toISOString()});
+    }
     if (!env.XAI_API_KEY) return json({error:"XAI_API_KEY secret not set on Worker"},503);
     const auth={Authorization:`Bearer ${env.XAI_API_KEY}`,"Content-Type":"application/json"};
     if (url.pathname==="/tts" && req.method==="POST") {

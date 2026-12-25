@@ -289,6 +289,17 @@ async function pollTicketStatuses(){
   setInterval(()=>{const hm=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit"});
     if(blocks.includes(hm)&&last!==hm){last=hm;pollTicketStatuses();}},30000);
 })();
+/* Actual callable tool: get_credit_balance via Worker (keys server-side only). */
+async function getCreditBalanceTool(args={}){
+  const cfg=window.CADLUM_CONFIG||{}; if(!cfg.grokWorkerUrl)return {ok:false,error:"Worker not configured"};
+  try{const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/credits"+(args.provider?"?provider="+encodeURIComponent(args.provider):""));
+    const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok)return {ok:false,error:d.error||("credits "+r.status)};
+    const parts=Object.entries(d.providers||{}).map(([k,v])=>v.available
+      ?(v.balance_usd!=null?`${k} balance $${Number(v.balance_usd).toFixed(2)}`:`${k} month spend $${Number(v.month_spend_usd||0).toFixed(2)} (no balance API)`)
+      :`${k} unavailable (${v.error})`);
+    return {ok:true,providers:d.providers,checked_at:d.checked_at,message:"Credits: "+parts.join("; ")+"."};
+  }catch(e){return {ok:false,error:"credits unreachable — Worker /credits deployment may be pending"};}
+}
 function updateTicket(id,status,response){
   const t=tickets.find(x=>x.id===id);if(!t||!TICKET_STATUSES.includes(status))return null;
   t.status=status;if(response!==undefined)t.response=String(response).slice(0,1000);
@@ -674,7 +685,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   sync();
 })();
 window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
-  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, updateTicketTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
+  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, updateTicketTool, getCreditBalanceTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
   submitTicketToBrain,

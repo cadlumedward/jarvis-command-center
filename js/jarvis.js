@@ -251,6 +251,23 @@ async function updateTicketTool(args={}){
     blocker:status==="blocked"?note:"",brain_sync:t.brainSync,
     message:status==="blocked"?`Ticket ${id} blocked. Blocker passed to ${t.agent}.`:`Ticket ${id} updated to ${TICKET_STATUS_LABEL[status]}. Edward notified.`};
 }
+/* CI00009: auto-sync local tickets whose Brain copy is missing/placeholder.
+   Runs on load, so Edward hard-refresh pushes CI00006/CI00007 command text
+   without manual export. Deleted CI00001-CI00005 never resync. */
+let autoSyncRunning=false;
+async function autoSyncPendingTickets(){
+  if(autoSyncRunning)return; autoSyncRunning=true;
+  try{
+    for(const t of tickets.slice(0,20)){
+      if(!t.command||/^CI0000[1-5]$/.test(t.id))continue;
+      if(/^synced Brain/.test(t.brainSync||""))continue;
+      const cur=await getTicketStatusTool({ticket_id:t.id}).catch(()=>null);
+      if(cur&&cur.ok&&cur.source==="Brain"&&cur.command){t.brainSync="synced Brain";saveTickets();continue;}
+      await submitTicketToBrain(t).catch(()=>null);
+    }
+  }finally{autoSyncRunning=false;}
+}
+setTimeout(autoSyncPendingTickets,1500);
 /* Poll Brain statuses at check blocks 05:00/09:30/12:30/22:30/23:30 PH + on load; notify Edward on change. */
 async function pollTicketStatuses(){
   for(const t of tickets.filter(x=>x.status!=="done").slice(0,20)){

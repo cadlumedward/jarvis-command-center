@@ -5,64 +5,77 @@ const $$ = s => [...document.querySelectorAll(s)];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-/* ---------- galaxy canvas: stars + drifting particles ---------- */
+/* ---------- galaxy canvas: capped DPR, low particle count, pauses when hidden/panel open ---------- */
 (function galaxy(){
-  const cv = $("#stars"), ctx = cv.getContext("2d");
+  const cv = $("#stars"), ctx = cv.getContext("2d", {alpha:true});
+  const robot = $("#robotWrap"), layers = $$(".nebula,.planet");
+  const mobile = matchMedia("(max-width:820px)").matches;
+  const coarse = matchMedia("(pointer:coarse)").matches;
   let W, H, stars = [], parts = [], px = 0, py = 0, tx = 0, ty = 0;
+  let raf = 0, last = 0, pointerQueued = false, resizeTimer = 0;
+  const sats = [[".s1",255,72,400,26000],[".s2",205,56,430,18000],[".s3",285,88,368,38000]]
+    .map(([sel,rx,ry,cy,per]) => ({el:$(sel),rx,ry,cy,per})).filter(o=>o.el);
   function size(){
-    W = cv.width = innerWidth; H = cv.height = innerHeight;
-    const n = Math.min(340, Math.floor(W * H / 6500));
+    const dpr = Math.min(devicePixelRatio || 1, mobile ? 1 : 1.25);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n = Math.min(mobile?70:150, Math.floor(W*H/(mobile?16000:14000)));
     stars = Array.from({length:n}, () => ({
-      x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.4+.3,
+      x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.3+.3,
       d: Math.random()*.9+.15, tw: Math.random()*Math.PI*2, sp: Math.random()*.02+.004
     }));
-    parts = Array.from({length:42}, () => ({
-      x: Math.random()*W, y: Math.random()*H, r: Math.random()*2.2+.6,
+    parts = Array.from({length:mobile?6:14}, () => ({
+      x: Math.random()*W, y: Math.random()*H, r: Math.random()*2+.6,
       vx: (Math.random()-.5)*.16, vy: -Math.random()*.22-.05, a: Math.random()*.5+.15
     }));
   }
+  function running(){ return !document.hidden && !document.body.classList.contains("panelOpen"); }
   function draw(t){
+    raf = 0;
+    if(!running()) return; /* paused: visibilitychange / closePanel restarts */
+    if(t - last < 33){ raf = requestAnimationFrame(draw); return; } /* ~30fps cap */
+    last = t;
     ctx.clearRect(0,0,W,H);
     px += (tx-px)*.04; py += (ty-py)*.04;
+    ctx.fillStyle = "#cfeaff";
     for(const s of stars){
-      const a = .35 + .65*Math.abs(Math.sin(s.tw + t*s.sp));
-      ctx.globalAlpha = a; ctx.fillStyle = "#cfeaff";
+      ctx.globalAlpha = .35 + .65*Math.abs(Math.sin(s.tw + t*s.sp));
       ctx.beginPath(); ctx.arc(s.x + px*26*s.d, s.y + py*18*s.d, s.r, 0, 7); ctx.fill();
     }
+    ctx.fillStyle = "#54d8ff"; /* no shadowBlur: expensive per-particle */
     for(const p of parts){
-      ctx.globalAlpha = p.a; ctx.fillStyle = "#54d8ff";
-      ctx.shadowColor = "#54d8ff"; ctx.shadowBlur = 9;
+      ctx.globalAlpha = p.a;
       ctx.beginPath(); ctx.arc(p.x + px*44, p.y + py*30, p.r, 0, 7); ctx.fill();
-      ctx.shadowBlur = 0;
       if(!reduced){ p.x += p.vx; p.y += p.vy;
         if(p.y < -6){ p.y = H+6; p.x = Math.random()*W; }
         if(p.x < -6) p.x = W+6; if(p.x > W+6) p.x = -6; }
     }
     ctx.globalAlpha = 1;
-    if(!reduced) requestAnimationFrame(draw);
+    if(!reduced) for(const o of sats){
+      const a = (t/o.per)*Math.PI*2;
+      o.el.setAttribute("cx", 300 + Math.cos(a)*o.rx);
+      o.el.setAttribute("cy", o.cy + Math.sin(a)*o.ry);
+    }
+    if(!reduced) raf = requestAnimationFrame(draw);
   }
-  size(); addEventListener("resize", size);
-  addEventListener("pointermove", e => {
+  function start(){ if(!raf && running()) raf = requestAnimationFrame(draw); }
+  window.__cadlumGalaxyStart = start;
+  size();
+  addEventListener("resize", () => { clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { size(); start(); }, 180); }, {passive:true});
+  document.addEventListener("visibilitychange", start);
+  if(!reduced && !coarse) addEventListener("pointermove", e => {
     tx = e.clientX/innerWidth - .5; ty = e.clientY/innerHeight - .5;
-    if(!reduced){
-      $("#robotWrap").style.translate = `${tx*-14}px ${ty*-9}px`;
-      $$(".nebula,.planet").forEach((el,i)=>{
-        const f = (i+1)*7; el.style.translate = `${tx*f}px ${ty*f*.7}px`;
-      });
-    }
-  });
-  requestAnimationFrame(draw);
-  /* satellite dots ride the orbit ellipses */
-  const sats = [[".s1",255,72,400,26000],[".s2",205,56,430,18000],[".s3",285,88,368,38000]];
-  if(!reduced) (function orbit(t){
-    for(const [sel,rx,ry,cy,per] of sats){
-      const el = $(sel); if(!el) continue;
-      const a = (t/per)*Math.PI*2;
-      el.setAttribute("cx", 300 + Math.cos(a)*rx);
-      el.setAttribute("cy", cy + Math.sin(a)*ry);
-    }
-    requestAnimationFrame(orbit);
-  })(0);
+    if(pointerQueued) return; pointerQueued = true; /* throttle to one rAF */
+    requestAnimationFrame(() => { pointerQueued = false;
+      if(document.body.classList.contains("panelOpen")) return;
+      robot.style.translate = `${tx*-14}px ${ty*-9}px`;
+      layers.forEach((el,i)=>{ const f=(i+1)*7;
+        el.style.translate = `${tx*f}px ${ty*f*.7}px`; });
+    });
+  }, {passive:true});
+  start();
 })();
 
 /* ---------- panel content builders (data hidden until tab opened) ---------- */
@@ -80,7 +93,7 @@ function funnelHTML(f){
       const num = parseFloat(String(val).replace(/[^0-9.]/g,""))||0;
       const w = Math.max(34, Math.round(100 - i*(66/Math.max(f.stages.length-1,1))));
       const pct = i===0 ? "" : ` · ${max?Math.round(num/max*100):0}% of top`;
-      return `<div class="fstage" data-w="${w}" style="width:${reduced?w:18}%"><span class="fv">${esc(val)}</span> <span class="fl">${esc(label)}${pct}</span></div>`;
+      return `<div class="fstage" data-w="${w}" style="width:${w}%"><span class="fv">${esc(val)}</span> <span class="fl">${esc(label)}${pct}</span></div>`;
     }).join("")}<p class="fnote">${esc(f.note)}</p></div>`;
 }
 
@@ -174,7 +187,7 @@ function showTab(name){
   /* funnel stages grow when scrolled into view */
   $$("#panelBody .fstage").forEach(el=>{
     if(reduced) return;
-    const grow = () => { el.style.width = el.dataset.w + "%"; };
+    const grow = () => { el.classList.add("grow"); };
     if(io){ const o = new IntersectionObserver(es=>es.forEach(e=>{
       if(e.isIntersecting){ grow(); o.disconnect(); } }), {root:$("#panelBody"), threshold:.3});
       o.observe(el);
@@ -186,19 +199,26 @@ function closePanel(){
   $("#panel").hidden = true;
   document.body.classList.remove("panelOpen");
   $$("#tabs button").forEach(b => b.classList.remove("on"));
+  if(window.__cadlumGalaxyStart) window.__cadlumGalaxyStart();
 }
 $$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $("#panelClose").onclick = closePanel;
 $("#homeBtn").onclick = closePanel;
 addEventListener("keydown", e => { if(e.key === "Escape") closePanel(); });
 
-/* scroll movement: panel scroll parallaxes robot + galaxy */
-$("#panelBody").addEventListener("scroll", e => {
-  if(reduced) return;
-  const y = e.target.scrollTop;
-  $("#robotWrap").style.transform = `translateY(${y*-0.06}px) scale(${Math.max(.94, 1 - y*0.00004)})`;
-  $$(".nebula").forEach((el,i)=>{ el.style.marginTop = (y*(0.03+i*0.02)) + "px"; });
-}, {passive:true});
+/* scroll movement: rAF-throttled, transform only (no layout props) */
+(function(){
+  const body = $("#panelBody"), robot = $("#robotWrap"), nebs = $$(".nebula");
+  let queued = false;
+  body.addEventListener("scroll", () => {
+    if(reduced || queued) return; queued = true;
+    requestAnimationFrame(() => { queued = false;
+      const y = body.scrollTop;
+      robot.style.transform = `translateY(${y*-0.06}px) scale(${Math.max(.94, 1 - y*0.00004)})`;
+      nebs.forEach((el,i)=>{ el.style.transform = `translateY(${y*(0.03+i*0.02)}px)`; });
+    });
+  }, {passive:true});
+})();
 
 /* ---------- enter gate ---------- */
 $("#enterBtn").onclick = () => {

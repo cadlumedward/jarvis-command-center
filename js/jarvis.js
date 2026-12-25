@@ -226,6 +226,29 @@ async function getTicketStatusTool(args={}){
     response:src.response||"",source:brain?"Brain":"local",
     message:`Ticket ${id} is ${TICKET_STATUS_LABEL[status]||status}${src.agent||src.assigned_agent?`, assigned ${src.agent||src.assigned_agent}`:""}.`};
 }
+
+/* CI00006: actual callable tool list_tickets. Brain events first, local merge, summary rundown. */
+async function listTicketsTool(args={}){
+  const cfg=window.CADLUM_CONFIG||{}; let brain=[];
+  if(cfg.grokWorkerUrl){try{const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tickets/events");
+    const d=await r.json().catch(()=>({})); if(r.ok&&d.ok&&Array.isArray(d.events))brain=d.events;}catch(e){}}
+  const byId=new Map();
+  for(const t of tickets)byId.set(t.id,{ticket_id:t.id,status:String(t.status||"open").toLowerCase(),command:t.command||"",assigned_agent:t.agent||"",priority:t.priority||"",response:t.response||"",source:"local"});
+  for(const e of brain){const id=e.ticket_id||e.id; if(!id||/^CI0000[1-5]$/.test(id))continue;
+    byId.set(id,{ticket_id:id,status:String(e.status||"open").toLowerCase(),command:e.command||"",assigned_agent:e.agent||e.assigned_agent||"",priority:e.priority||"",response:e.response||"",source:"Brain"});}
+  let all=[...byId.values()].filter(t=>!/^CI0000[1-5]$/.test(t.ticket_id))
+    .sort((a,b)=>b.ticket_id.localeCompare(a.ticket_id));
+  const counts={}; for(const t of all)counts[t.status]=(counts[t.status]||0)+1;
+  const wantStatus=args.status?STATUS_ALIASES[String(args.status).toLowerCase().trim()]||String(args.status).toLowerCase():"";
+  if(wantStatus)all=all.filter(t=>t.status===wantStatus);
+  if(args.agent)all=all.filter(t=>t.assigned_agent.toLowerCase()===String(args.agent).toLowerCase());
+  const limit=Math.min(50,Math.max(1,parseInt(args.limit)||20));
+  const list=all.slice(0,limit).map(t=>({...t,status_label:TICKET_STATUS_LABEL[t.status]||t.status,command:String(t.command).slice(0,200)}));
+  const open=all.filter(t=>t.status!=="done");
+  const summary=Object.entries(counts).map(([k,v])=>`${v} ${TICKET_STATUS_LABEL[k]||k}`).join(", ")||"no tickets";
+  return {ok:true,total:Object.values(counts).reduce((a,b)=>a+b,0),counts,tickets:list,source:brain.length?"Brain":"local",
+    message:`${Object.values(counts).reduce((a,b)=>a+b,0)} tickets: ${summary}.`+(open.length?` Latest open: ${open.slice(0,5).map(t=>t.ticket_id+" "+(TICKET_STATUS_LABEL[t.status]||t.status)+" "+t.assigned_agent).join("; ")}.`:"")};
+}
 let ticketNotifications=[];try{ticketNotifications=JSON.parse(localStorage.getItem("cadlumTicketNotifications")||"[]")}catch(e){}
 function saveTicketNotifications(){try{localStorage.setItem("cadlumTicketNotifications",JSON.stringify(ticketNotifications.slice(0,30)))}catch(e){}}
 function notifyTicket(t,note){ticketNotifications.unshift({id:t.id,status:t.status,agent:t.agent,note:note||t.response||"",time:nowPH(),seen:false});saveTicketNotifications();}
@@ -702,7 +725,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   sync();
 })();
 window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
-  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, updateTicketTool, getCreditBalanceTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
+  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, listTicketsTool, updateTicketTool, getCreditBalanceTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
   submitTicketToBrain,

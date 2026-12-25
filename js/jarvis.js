@@ -175,9 +175,22 @@ const VIEWS = {
     <p class="muted reveal">QA: 40% leniency Kusina/Pet/personal · Beauty 100% exact · mismatch = hold, no post.</p>`,
 
   agents: () => `
+    <p class="muted reveal">Cadlum AI registry — every agent working behind Cadlum AI. Status is registry/sync state, not a live ping.</p>
     <div class="grid">${S.agents.map(a=>
-      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span></div>`).join("")}
+      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span></div>`).join("")}
     </div>
+    ${sec("How Cadlum AI reaches them")}
+    <p class="reveal">No direct Muse / Claude API exists. Cadlum AI coordinates through the shared Brain:
+    <b>HANDOFF.md §6</b> (exact state) + <b>05_Credit_Handoff_Log</b> (3-line handover) + Muse connection sync records.
+    Voice runs through the Cloudflare Worker; the API secret stays server-side, never in this page or repo.</p>
+    ${sec("Task handoff protocol")}
+    ${table(["Step","Rule"],[
+      ["1 · Write state","Owner agent writes status / blockers / next step to Brain HANDOFF §6"],
+      ["2 · Log handover","Append 3-line row to 05_Credit_Handoff_Log"],
+      ["3 · Relay order","REM → KuyzMacz → Director Muse → Claude → Director (Jan 1)"],
+      ["4 · Trigger","Credits ≤15% or 2 consecutive failures · max 2 retries, then blocked"],
+      ["5 · Guardrails","Free-only · no secrets/staff emails in Brain or repos · Mark Paid = Edward only · never delete Sheet rows"],
+      ["6 · Verify","Receiving agent reads Brain first, verifies live, reports done / blocked / decision needed"]])}
     ${sec("Credit relay")}
     <p class="reveal">REM credits <b>${S.credits.remRemainingPct}%</b> remaining, reset ${esc(S.credits.reset)}.
     At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Director Jan 1.</p>`,

@@ -41,7 +41,6 @@ input{font:inherit;background:transparent;border:0;outline:0;color:var(--ice)}
 header{display:flex;align-items:center;gap:16px;padding:18px 26px 6px}
 #homeBtn{background:none;border:0;font-size:clamp(20px,3.4vw,34px);font-weight:200;letter-spacing:12px;padding:4px 8px}
 #homeBtn:hover{box-shadow:none;text-shadow:0 0 22px var(--cyan)}
-#asOf{margin:0;color:var(--muted);font-size:11px;letter-spacing:1px}
 .statusDot{margin-left:auto;color:#37e08b;font-size:12px;letter-spacing:3px;display:flex;gap:8px;align-items:center}
 .pulse{width:8px;height:8px;border-radius:50%;background:#37e08b;animation:pulse 2s infinite}
 
@@ -123,8 +122,6 @@ footer{position:relative;z-index:6;padding:8px 26px 14px;display:flex;flex-direc
 #micBtn svg,#sendBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #micBtn.listening{color:#fff;background:rgba(200,60,80,.5);animation:pulse 1.2s infinite}
 #voiceState{color:var(--muted);font-size:11px;letter-spacing:1px;white-space:nowrap}
-#voiceMode{border-radius:999px;padding:7px 12px;font-size:11px;letter-spacing:1px;white-space:nowrap;color:#9fe6ff}
-#voiceMode.grok{border-color:var(--cyan);background:rgba(20,95,143,.5);color:#fff}
 .footLine{margin:0;color:var(--muted);font-size:10.5px;letter-spacing:5px}
 .footLine i{color:var(--cyan);font-style:normal}
 #footState{color:#37e08b}
@@ -133,13 +130,13 @@ footer{position:relative;z-index:6;padding:8px 26px 14px;display:flex;flex-direc
 @media(max-width:820px){
  #panel,.gateCard{backdrop-filter:none}
  .nebula{opacity:.55}
- header{padding:12px 16px 2px}#asOf{display:none}
+ header{padding:12px 16px 2px}
  #hero{padding:0 12px}#robotWrap{height:min(52dvh,480px)}
  #tabs{left:50%;right:auto;top:auto;bottom:104px;transform:translateX(-50%);flex-direction:row;
   border-right:0;padding:6px;gap:2px;background:rgba(4,20,38,.82);border-radius:20px}
  #tabs button{min-width:52px;padding:8px 6px;font-size:9.5px}#tabs svg{width:20px;height:20px}
  #panel{top:64px;left:12px;right:12px;bottom:172px;width:auto}
- footer{padding:6px 12px 10px}#voiceState{display:none}#voiceMode{padding:6px 8px;font-size:10px}
+ footer{padding:6px 12px 10px}
  .planet.p1{right:6vw}.planet.p2{left:7vw}
 }
 @media(prefers-reduced-motion:reduce){
@@ -173,3 +170,59 @@ footer{position:relative;z-index:6;padding:8px 26px 14px;display:flex;flex-direc
 
 #lockBtn{background:transparent;border:1px solid rgba(84,216,255,.45);color:#bff1ff;border-radius:999px;padding:6px 14px;font-size:12px;letter-spacing:2px;cursor:pointer}
 #lockBtn:hover{border-color:var(--cyan);box-shadow:0 0 14px rgba(84,216,255,.35)}
+
+/* mic-only voice dock: Grok orb + waveform, text hidden behind toggle */
+:root{--level:0}
+footer{gap:4px;padding-bottom:12px}
+#voiceDock{position:relative;display:flex;align-items:center;justify-content:center;width:120px;height:92px}
+#micBtn{position:relative;width:76px;height:76px;border-radius:50%;padding:0;display:grid;place-items:center;
+ color:#dff6ff;background:radial-gradient(circle at 50% 38%,rgba(140,230,255,.42),rgba(10,70,120,.72) 58%,rgba(3,18,36,.92));
+ border:1px solid rgba(140,230,255,.65);
+ box-shadow:0 0 26px rgba(84,216,255,.38),inset 0 0 22px rgba(84,216,255,.28);
+ transition:transform .25s,box-shadow .25s,border-color .25s}
+#micBtn svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+ transform:translateY(-7px);transition:opacity .2s,transform .2s}
+.micRing{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(84,216,255,.45);pointer-events:none;opacity:.55}
+#micBtn.connecting .micRing,#micBtn.listening .micRing,#micBtn.speaking .micRing{animation:ringPulse 1.7s ease-out infinite}
+#micBtn .r2{animation-delay:.85s!important}
+@keyframes ringPulse{0%{transform:scale(1);opacity:.65}100%{transform:scale(1.55);opacity:0}}
+#micBtn.listening{transform:scale(calc(1 + var(--level)*.07));
+ box-shadow:0 0 calc(30px + var(--level)*46px) rgba(84,216,255,.75),inset 0 0 28px rgba(160,240,255,.55)}
+#micBtn.thinking{animation:orbThink 1.15s ease-in-out infinite}
+#micBtn.speaking{animation:orbSpeak .72s ease-in-out infinite}
+#micBtn.setup{border-color:rgba(255,180,84,.8);box-shadow:0 0 24px rgba(255,180,84,.35),inset 0 0 20px rgba(255,180,84,.22)}
+@keyframes orbThink{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+@keyframes orbSpeak{0%,100%{transform:scale(1.02)}50%{transform:scale(1.09)}}
+.wave{position:absolute;left:50%;bottom:15px;transform:translateX(-50%);display:flex;gap:3px;align-items:center;height:16px}
+.wave i{display:block;width:3px;height:5px;border-radius:3px;background:#bff1ff;opacity:.55;transform-origin:center;
+ transition:transform .08s linear}
+#micBtn.listening .wave i,#micBtn.speaking .wave i{opacity:1}
+#micBtn.listening .wave i:nth-child(1){transform:scaleY(calc(1 + var(--level)*1.6))}
+#micBtn.listening .wave i:nth-child(2){transform:scaleY(calc(1 + var(--level)*2.6))}
+#micBtn.listening .wave i:nth-child(3){transform:scaleY(calc(1 + var(--level)*3.4))}
+#micBtn.listening .wave i:nth-child(4){transform:scaleY(calc(1 + var(--level)*2.6))}
+#micBtn.listening .wave i:nth-child(5){transform:scaleY(calc(1 + var(--level)*1.6))}
+#micBtn.speaking .wave i{animation:waveBar .62s ease-in-out infinite}
+#micBtn.speaking .wave i:nth-child(2){animation-delay:.1s}#micBtn.speaking .wave i:nth-child(3){animation-delay:.2s}
+#micBtn.speaking .wave i:nth-child(4){animation-delay:.3s}#micBtn.speaking .wave i:nth-child(5){animation-delay:.4s}
+@keyframes waveBar{0%,100%{transform:scaleY(1)}50%{transform:scaleY(3)}}
+body[data-voice="listening"] .corePulse,body[data-voice="speaking"] .corePulse{animation-duration:.8s}
+body[data-voice="thinking"] .corePulse{animation-duration:1.4s}
+#textToggle{position:absolute;right:-34px;bottom:4px;width:34px;height:34px;border-radius:50%;padding:0;
+ display:grid;place-items:center;color:var(--muted);background:rgba(4,20,38,.55)}
+#textToggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#voiceState{display:block;margin:0;color:#a9d8ef;font-size:11px;letter-spacing:2.4px;text-transform:uppercase;text-align:center;
+ min-height:15px;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmdBar{width:min(520px,94vw);padding:6px 8px 6px 18px;animation:rise .35s both}
+#answer{max-width:620px;text-align:center;font-size:14px;padding:10px 16px}
+#panel{bottom:168px}
+/* trace minimal: dots only */
+#traceStrip{width:auto;padding:5px 12px;border:0;background:transparent;gap:10px;justify-content:center}
+.tstep{flex:none;width:8px;height:8px}
+.tstep::before{width:8px;height:8px;margin:0}
+.tstep::after{display:none}
+@media(max-width:820px){
+ #tabs{bottom:150px}#panel{bottom:214px}
+ #voiceDock{height:86px}#micBtn{width:70px;height:70px}
+ #textToggle{right:-30px}
+}

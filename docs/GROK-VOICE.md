@@ -21,7 +21,7 @@ Check: open `<worker>/health` → `{"ok":true,"grokConfigured":true}`.
 ## Connect Cadlum AI
 Edit `data/config.js`: set `grokWorkerUrl` to the Worker URL, commit/push.
 Then in Cadlum AI tap the voice-mode button to cycle:
-- **Browser voice** — free Chrome speech (default, always works)
+- **Browser fallback voice** — free Chrome speech (default, always works)
 - **Grok voice** — mic = browser recognition, answer spoken by Grok TTS (`POST /tts` → xAI `/v1/tts`)
 - **Grok Live** — mic = realtime speech-to-speech (`wss://api.x.ai/v1/realtime?model=grok-voice-latest`,
   ephemeral token minted by Worker `POST /realtime/token` → xAI `/v1/realtime/client_secrets`;
@@ -35,3 +35,6 @@ Commands/tabs work in every mode.
 - Worker origin check is not authentication: add Cloudflare Access or a rate-limit rule
   before sharing the URL widely. Rotate the API key in console if leaked.
 - Voice is read-only: it opens tabs/answers from snapshot; it never marks payroll paid or edits data.
+
+
+UI: mic-only orb. Tap mic = Grok Live default; keyboard toggle reveals text. Browser voice only on Grok setup/error.

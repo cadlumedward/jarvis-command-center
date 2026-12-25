@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadlum AI — Command Center</title>
 <meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
-<link rel="stylesheet" href="css/jarvis.css?v=7">
+<link rel="stylesheet" href="css/jarvis.css?v=8">
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
@@ -30,7 +30,6 @@
 <div id="app" hidden>
   <header>
     <button id="homeBtn" type="button" title="Home">CADLUM&nbsp;AI</button>
-    <p id="asOf"></p>
     <div class="statusDot"><span class="pulse"></span> ONLINE</div>
     <button id="lockBtn" type="button" title="Lock — return to start gate (preview only, not security)">Lock</button>
   </header>
@@ -109,7 +108,7 @@
         </g>
       </svg>
     </div>
-    <p id="heroHint">Ask Cadlum AI, or open a tab</p>
+    <p id="heroHint">Tap the mic — talk to Grok</p>
   </main>
 
   <!-- Tab panel : hidden until a tab is opened -->
@@ -124,14 +123,20 @@
   <footer>
     <button id="traceStrip" type="button" hidden title="Open step trace audit log" aria-label="Open step trace audit log"></button>
     <div id="answer" role="status" hidden></div>
-    <div id="cmdBar">
-      <button id="micBtn" type="button" title="Voice command" aria-label="Voice command">
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+    <div id="voiceDock">
+      <button id="micBtn" type="button" title="Talk to Grok" aria-label="Talk to Grok" aria-pressed="false">
+        <span class="micRing r1" aria-hidden="true"></span><span class="micRing r2" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </button>
-      <input id="cmd" type="text" autocomplete="off" placeholder="Ask Cadlum AI anything…  rem payroll · pending audit · next post · blockers">
-      <button id="voiceMode" type="button" title="Voice mode: Browser / Grok TTS / Grok Live">Browser voice</button>
-      <span id="voiceState">Voice standby</span>
-      <button id="sendBtn" type="button" title="Send" aria-label="Send">
+      <button id="textToggle" type="button" title="Type instead" aria-label="Type instead" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
+      </button>
+    </div>
+    <p id="voiceState" role="status" aria-live="polite">Tap to talk to Grok</p>
+    <div id="cmdBar" hidden>
+      <input id="cmd" type="text" autocomplete="off" placeholder="Ask Grok…">
+      <button id="sendBtn" type="button" title="Send to Grok" aria-label="Send to Grok">
         <svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg>
       </button>
     </div>
@@ -141,7 +146,7 @@
 
 <script src="data/snapshot.js?v=3"></script>
 <script src="data/config.js?v=1"></script>
-<script src="js/jarvis.js?v=7"></script>
-<script src="js/grok-voice.js?v=2"></script>
+<script src="js/jarvis.js?v=8"></script>
+<script src="js/grok-voice.js?v=3"></script>
 </body>
 </html>

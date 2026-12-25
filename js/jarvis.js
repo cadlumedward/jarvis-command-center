@@ -99,7 +99,6 @@ function funnelHTML(f){
 
 const VIEWS = {
   overview: () => `
-    <p class="muted reveal">Snapshot ${esc(S.asOf)} · read-only · separate from owner/staff dashboards</p>
     <div class="grid reveal">
       ${card(S.credits.remRemainingPct+"%","REM credits remaining","reset "+S.credits.reset)}
       ${card(S.lanes.rem.approved+S.lanes.edward.approved,"Approved videos","Edward "+S.lanes.edward.approved+" · REM "+S.lanes.rem.approved)}
@@ -114,7 +113,7 @@ const VIEWS = {
     <p class="muted reveal">Staff system maintenance until Jan 3, 2027 — testers only login. Grok handback ${esc(S.credits.grokHandback)}.</p>`,
 
   funnels: () => `
-    <p class="muted reveal">Engagement → clicks → sales. Snapshot ${esc(S.asOf)}.</p>
+    <p class="muted reveal">Engagement → clicks → sales.</p>
     ${Object.values(S.funnels).map(funnelHTML).join("")}`,
 
   staff: () => `
@@ -162,7 +161,7 @@ const VIEWS = {
   brain: () => `
     ${sec("Blockers")}
     ${S.blockers.map(b=>`<div class="card reveal" style="margin:8px 0"><span class="warn">⚠</span> ${esc(b)}</div>`).join("")}
-    ${sec("Brain + dashboards (read-only links)")}
+    ${sec("Brain + dashboards")}
     <div class="reveal">
       <a class="linkBtn" href="${S.brain.root}" target="_blank" rel="noopener">Drive Brain — system of record ↗</a>
       <a class="linkBtn" href="${S.brain.owner}" target="_blank" rel="noopener">Owner dashboard ↗</a>
@@ -237,14 +236,12 @@ addEventListener("keydown", e => { if(e.key === "Escape") closePanel(); });
 function enterApp(restoreTab){
   $("#authGate").hidden = true;
   $("#app").hidden = false;
-  $("#asOf").textContent = "Snapshot " + S.asOf + " · read-only";
   if(restoreTab && VIEWS[restoreTab] && openTab !== restoreTab) showTab(restoreTab);
 }
 $("#enterBtn").onclick = () => {
   try{ localStorage.setItem("cadlumEntered", "1"); }catch(e){}
   let saved = null; try{ saved = localStorage.getItem("cadlumOpenTab"); }catch(e){}
   enterApp(saved);
-  $("#cmd").focus();
 };
 $("#lockBtn").onclick = () => {
   try{ localStorage.removeItem("cadlumEntered"); localStorage.removeItem("cadlumOpenTab"); }catch(e){}
@@ -292,14 +289,14 @@ let traceSeq = 0;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 function classify(q, a){
   if(/rem.*(pay|salary)/.test(q)) return {intent:"REM payroll", source:"Sheets snapshot · Staff"};
-  if(/funnel|sales|click/.test(q)) return {intent:"Funnels", source:"Snapshot · Funnels"};
+  if(/funnel|sales|click/.test(q)) return {intent:"Funnels", source:"Funnels"};
   if(/pending|audit/.test(q)) return {intent:"Pending audit", source:"Sheets snapshot · Audit"};
   if(/next post|posting|schedule/.test(q)) return {intent:"Posting schedule", source:"Brain · Dec 26 allocation"};
   if(/blocker/.test(q)) return {intent:"Blockers", source:"Brain HANDOFF · snapshot"};
   if(/credit|agent/.test(q)) return {intent:"Credits / agents", source:"Brain · credit relay"};
   if(/staff/.test(q)) return {intent:"Staff status", source:"Sheets snapshot · Staff"};
   if(/brain/.test(q)) return {intent:"Brain links", source:"Drive Brain"};
-  if(/overview|status/.test(q)) return {intent:"Overview", source:"Snapshot · all lanes"};
+  if(/overview|status/.test(q)) return {intent:"Overview", source:"All lanes"};
   if(/home|close/.test(q)) return {intent:"Home", source:"—"};
   return {intent:"unknown", source:"no source matched"};
 }
@@ -307,7 +304,7 @@ function renderTrace(steps){
   const strip = $("#traceStrip"); if(!strip) return;
   strip.hidden = false;
   strip.innerHTML = steps.map(st =>
-    `<span class="tstep ${esc(st.status)}">${esc(st.label)}<small>${esc(st.detail||"")}</small></span>`).join("");
+    `<span class="tstep ${esc(st.status)}" title="${esc(st.label)}${st.detail?" — "+esc(st.detail):""}"></span>`).join("");
 }
 function saveTrace(run){
   traceLog.unshift(run); traceLog = traceLog.slice(0,20);
@@ -367,22 +364,31 @@ function traceVoiceFail(detail){
 }
 async function send(voice, inputKind){
   const q = $("#cmd").value.trim(); if(!q) return null;
+  if(!voice && window.CadlumVoice && CadlumVoice.sendText){
+    const handled = await CadlumVoice.sendText(q).catch(()=>false);
+    if(handled){
+      const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"Grok",status:"ok"},
+        {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"Grok Live",status:"ok"},
+        {label:"Answer",detail:"voice",status:"run"}];
+      renderTrace(steps);
+      saveTrace({query:q.slice(0,120),input:"text",intent:"Grok Live",
+        time:new Date().toLocaleString("en-PH",{hour12:true}),steps,answer:"Grok Live voice reply"});
+      $("#cmd").value=""; return true;
+    }
+  }
   return runTrace(q, inputKind || (voice ? "voice" : "text"), voice);
 }
+$("#textToggle").onclick = () => {
+  const bar = $("#cmdBar"), open = bar.hidden;
+  bar.hidden = !open;
+  $("#textToggle").setAttribute("aria-expanded", String(open));
+  if(open) $("#cmd").focus();
+};
 $("#sendBtn").onclick = () => send(false);
 $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
 window.Cadlum = {answer, showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
   traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
 $("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };
 $("#micBtn").onclick = () => {
-  if(window.CadlumVoice && CadlumVoice.mode === "grok-live"){ CadlumVoice.toggleLive(); return; }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ $("#voiceState").textContent = "Voice: use Chrome"; return; }
-  const r = new SR(); r.lang = "en-PH";
-  $("#voiceState").textContent = "Listening…";
-  $("#micBtn").classList.add("listening");
-  r.onresult = e => { $("#cmd").value = e.results[0][0].transcript; send(true,"voice"); };
-  r.onerror = e => { $("#voiceState").textContent = "Voice standby"; traceVoiceFail(e.error||"mic error"); };
-  r.onend = () => { $("#voiceState").textContent = "Voice standby"; $("#micBtn").classList.remove("listening"); };
-  r.start();
+  if(window.CadlumVoice && CadlumVoice.toggleMic) CadlumVoice.toggleMic();
 };

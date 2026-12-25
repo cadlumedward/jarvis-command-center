@@ -137,7 +137,20 @@ let tickets=[]; try{tickets=JSON.parse(localStorage.getItem("cadlumTickets")||"[
 if(!Array.isArray(tickets))tickets=[];
 if(!tickets.length){try{const old=JSON.parse(localStorage.getItem("cadlumTaskDrafts")||"[]");if(Array.isArray(old))tickets=old.map(t=>({id:t.id,command:t.command,lane:"Cadlum AI",agent:t.agent,priority:"P2",status:"open",gate:t.gate,source:"migrated draft",created:t.created,response:"",history:[{status:"open",note:"Migrated task draft",time:t.created}]}));}catch(e){}}
 const TICKET_STATUSES=["open","checking","responded","done","blocked"];
-function saveTickets(){try{localStorage.setItem("cadlumTickets",JSON.stringify(tickets.slice(0,100)))}catch(e){}}
+/* Ticket codes: CI00001, CI00002, ... sequential, never reused in this browser.
+   Existing local tickets migrate oldest -> newest, preserving all data + legacy ID. */
+let ticketSeq=0; try{ticketSeq=parseInt(localStorage.getItem("cadlumTicketSeq")||"0",10)||0}catch(e){}
+function ticketCode(n){return "CI"+String(n).padStart(5,"0");}
+function saveTickets(){try{localStorage.setItem("cadlumTickets",JSON.stringify(tickets.slice(0,100)));localStorage.setItem("cadlumTicketSeq",String(ticketSeq));}catch(e){}}
+(function migrateTicketCodes(){
+  tickets.forEach(t=>{const m=/^CI(\d+)$/.exec(t.id||"");if(m)ticketSeq=Math.max(ticketSeq,parseInt(m[1],10));});
+  [...tickets].reverse().forEach(t=>{ /* list is newest-first; assign oldest first */
+    if(!/^CI\d+$/.test(t.id||"")){t.legacyId=t.legacyId||t.id||"";t.id=ticketCode(++ticketSeq);
+      t.history=Array.isArray(t.history)?t.history:[];t.history.push({status:t.status||"open",note:`Ticket code migrated ${t.legacyId||"(no legacy ID)"} → ${t.id}`,time:new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",hour12:true})});}
+  });
+  if(tickets.length)saveTickets();
+})();
+function nextTicketCode(){return ticketCode(++ticketSeq);}
 function nowPH(){return new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",hour12:true});}
 function detectLane(q){q=q.toLowerCase();if(/rem|kusina|beauty|pet|yie/.test(q))return"REM";if(/edward|gadget|bahay|talyer|regalo|julius|irizze/.test(q))return"Edward";if(/staff|payroll|login|tester/.test(q))return"Staff";if(/post|channel|facebook|instagram|threads|shopee/.test(q))return"Channels";if(/cadlum|robot|voice|ticket|dashboard|brain/.test(q))return"Cadlum AI";return"Operations";}
 const AGENT_PIPELINES={
@@ -160,8 +173,7 @@ function approvalGate(q){return /post|deploy|mark paid|payroll|role|delete|send|
 function detectPriority(q){q=q.toLowerCase();if(/urgent|p0|money|delete|password|security|account safety|mark paid/.test(q))return"P0";if(/post|audit|payroll|blocker|bug|fix|login|today|flag/.test(q))return"P1";return"P2";}
 function createTicket(command,source="command"){
   const clean=String(command||"").replace(/^(flag|ticket|task)\s*:\s*/i,"").trim().slice(0,300);
-  const d=new Date(),stamp=d.toLocaleDateString("en-CA",{timeZone:"Asia/Manila"}).replace(/-/g,"");
-  const t={id:`CAD-${stamp}-${Math.random().toString(36).slice(2,6).toUpperCase()}`,command:clean,lane:detectLane(clean),agent:assignAgent(clean),priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${assignAgent(clean)}; pipeline ${(AGENT_PIPELINES[assignAgent(clean)]||[]).join(" → ")}`,time:nowPH()}]};
+  const t={id:nextTicketCode(),command:clean,lane:detectLane(clean),agent:assignAgent(clean),priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${assignAgent(clean)}; pipeline ${(AGENT_PIPELINES[assignAgent(clean)]||[]).join(" → ")}`,time:nowPH()}]};
   tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();return t;
 }
 function updateTicket(id,status,response){
@@ -170,10 +182,10 @@ function updateTicket(id,status,response){
   t.history.push({status,note:t.response||"Status updated",time:nowPH()});saveTickets();
   if(openTab==="tickets")showTabRefresh("tickets");return t;
 }
-function ticketMarkdown(){return "# Cadlum AI Tickets — Brain Queue\n\nAgents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward.\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
+function ticketMarkdown(){return "# Cadlum AI Tickets — Brain Queue\n\nTicket codes: CI00001, CI00002, … sequential, never reused. Legacy CAD-… IDs migrate to CI codes (legacy ID kept below). Agents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward. Next local code: "+ticketCode(ticketSeq+1)+".\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n${t.legacyId?`- Legacy ID: ${t.legacyId}\n`:""}- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
 function ticketHTML(t){
   return `<details class="ticket reveal" ${t.status==="open"?"open":""}><summary><b>${esc(t.id)}</b> <span class="chip status-${esc(t.status)}">${esc(t.status)}</span> <span class="chip">${esc(t.priority)}</span> ${esc(t.command)}<br><span class="muted">${esc(t.lane)} · ${esc(t.agent)} · Stage: ${esc(ticketStage(t))} · ${esc(t.created)} PH · ${esc(t.gate)}</span></summary>
-  <p class="muted">Source: ${esc(t.source)} · Response: ${esc(t.response||"Waiting for assigned agent to check at next block.")}</p>
+  <p class="muted">${t.legacyId?`Legacy ${esc(t.legacyId)} · `:""}Source: ${esc(t.source)} · Response: ${esc(t.response||"Waiting for assigned agent to check at next block.")}</p>
   <div class="ticketActions"><label>Status <select id="status-${esc(t.id)}">${TICKET_STATUSES.map(x=>`<option ${x===t.status?"selected":""}>${x}</option>`).join("")}</select></label>
   <input id="response-${esc(t.id)}" placeholder="Agent response / blocker" value="${esc(t.response)}">
   <button type="button" onclick="Cadlum.saveTicket('${esc(t.id)}')">Save response</button></div>
@@ -250,7 +262,7 @@ const VIEWS = {
     At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Director Jan 1.</p>`,
 
   tickets: () => `
-    <p class="muted reveal">Flag or command a task → ticket created → right agent checks at next block and responds. Export to Brain queue for all agents.</p>
+    <p class="muted reveal">Flag or command a task → ticket CI00001, CI00002… created → right agent checks at next block and responds. Export to Brain queue for all agents.</p>
     <div class="grid reveal">
       ${card(tickets.filter(t=>t.status==="open").length,"Open")}${card(tickets.filter(t=>t.status==="checking").length,"Checking")}
       ${card(tickets.filter(t=>t.status==="responded").length,"Responded")}${card(tickets.filter(t=>t.status==="blocked").length,"Blocked")}
@@ -544,7 +556,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   ["#heard","#answer"].forEach(sel=>{const el=$(sel);if(el)new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});});
   sync();
 })();
-window.Cadlum = {answer, tickets:()=>tickets, createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
+window.Cadlum = {answer, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
   createTicketFromVoice:(text)=>{if(/^(flag|ticket|task)\b/i.test(String(text||"").trim()))return createTicket(text,"voice");return null;},
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   saveTicket:(id)=>updateTicket(id,$("#status-"+CSS.escape(id)).value,$("#response-"+CSS.escape(id)).value),

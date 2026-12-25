@@ -305,6 +305,26 @@
     setState("thinking","Cadlum AI thinking…");
     return true;
   }
+  async function handleFunctionCall(m){
+    if(remember(seenCalls,m.call_id||(m.name+"|"+m.arguments)))return null; /* one output+follow-up only */
+    let output={ok:false,error:"unknown tool"};
+    try{
+      const a=JSON.parse(m.arguments||"{}");
+      if(m.name==="open_tab"){ if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab); output={ok:true,tab:a.tab}; }
+      else if(m.name==="create_ticket"){
+        if(!window.Cadlum||!Cadlum.createTicketTool)throw new Error("ticket tool unavailable");
+        output=await Cadlum.createTicketTool(a); /* creates CI ticket + Brain sync, returns real ID */
+        const box=$("#answer"); if(box&&output.ticket_id){box.hidden=false;box.textContent=output.message;}
+      }
+    }catch(err){ output={ok:false,error:String(err&&err.message||err).slice(0,200)}; }
+    if(ws&&ws.readyState===1&&m.call_id){
+      ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",
+        call_id:m.call_id,output:JSON.stringify(output)}}));
+      if(!responseActive){responseActive=true;ws.send(JSON.stringify({type:"response.create"}));}
+      else pendingFollowup=true; /* exactly one conversational follow-up after response.done */
+    }
+    return output;
+  }
   async function startLive(){
     if(ws&&(ws.readyState===0||ws.readyState===1))return true;
     if(connecting)return true;
@@ -326,10 +346,19 @@
           voice:cfg.grokVoiceId||"eve",
           instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. Normal questions are conversation only: answer directly, never create or mention a ticket. Only when Edward explicitly starts with flag:, ticket:, or task: a ticket is created in background — acknowledge it naturally in one short sentence, then keep conversing and help with the task. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
+            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
             parameters:{type:"object",properties:{tab:{type:"string",
-              enum:["overview","funnels","staff","channels","agents","trace","brain"]}},required:["tab"]}}],
+              enum:["overview","funnels","staff","channels","agents","tickets","trace","brain"]}},required:["tab"]}},
+           {type:"function",name:"create_ticket",
+            description:"Create a real Cadlum CI ticket in the Brain queue and assign it to the right AI agent. Call ONLY when Edward explicitly instructs creating/flagging a ticket or task, or assigning work. Never call for normal conversation or questions.",
+            parameters:{type:"object",properties:{
+              command:{type:"string",description:"The exact task Edward instructed, concise and complete"},
+              agent:{type:"string",enum:["REM","Director Muse","KuyzMacz","Director","Claude"],description:"Assigned AI agent if clear; omit to auto-route"},
+              priority:{type:"string",enum:["P0","P1","P2"]},
+              lane:{type:"string",enum:["REM","Edward","Staff","Channels","Cadlum AI","Operations"]}},
+             required:["command"]}}],
+          tool_choice:"auto",
           turn_detection:{type:"server_vad"}}}));
         connecting=false; reconnectDelay=800; tokenFails=0;
         try{ await ensureMic(); }catch(err){ /* mic stream survives reconnects */
@@ -402,15 +431,8 @@
           /* Ticket ONLY on explicit flag:/ticket:/task: — normal conversation never tickets. */
           if(window.Cadlum&&Cadlum.createTicketFromVoice)Cadlum.createTicketFromVoice(m.transcript);
         }
-        else if(m.type==="response.function_call_arguments.done"&&m.name==="open_tab"){
-          if(remember(seenCalls,m.call_id||m.arguments))return; /* one follow-up response only */
-          try{const a=JSON.parse(m.arguments||"{}");if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab);}catch(err){}
-          if(ws&&ws.readyState===1){
-            ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",
-              call_id:m.call_id,output:JSON.stringify({ok:true})}}));
-            if(!responseActive){responseActive=true;ws.send(JSON.stringify({type:"response.create"}));}
-            else pendingFollowup=true; /* exactly one follow-up after response.done, never stacked */
-          }
+        else if(m.type==="response.function_call_arguments.done"){
+          handleFunctionCall(m); /* open_tab + create_ticket actual tools */
         }
         else if(m.type==="error"){
           const msg=String((m.error&&m.error.message)||m.message||"");
@@ -451,6 +473,6 @@
     pendingText=text; liveWanted=true; converse=true;
     return startLive();
   }
-  window.CadlumVoice={mode,speak,toggleLive,toggleMic,sendText,stopLive,setState,resumeListening,fallbackListen};
+  window.CadlumVoice={mode,speak,toggleLive,toggleMic,sendText,stopLive,setState,resumeListening,fallbackListen,handleFunctionCall,_setSocketForTest:s=>{ws=s;}};
   idle();
 })();

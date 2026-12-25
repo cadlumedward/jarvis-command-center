@@ -174,10 +174,26 @@ function detectPriority(q){q=q.toLowerCase();if(/urgent|p0|money|delete|password
 /* Explicit ticket command ONLY: "flag: …" / "ticket: …" / "task: …" (colon optional).
    Normal conversation, questions, and words like assign/queue mid-sentence NEVER ticket. */
 function isExplicitTicket(text){return /^\s*(please\s+)?(flag|ticket|task)\s*[:\-]/i.test(String(text||""))||/^\s*(flag|ticket|task)\s+(this|that|it)\b/i.test(String(text||""));}
-function createTicket(command,source="command"){
-  const clean=String(command||"").replace(/^\s*(please\s+)?(flag|ticket|task)\s*[:\-]\s*/i,"").replace(/^\s*(flag|ticket|task)\s+(this|that|it)\s*[:\-]?\s*/i,"").trim().slice(0,300);
-  const t={id:nextTicketCode(),command:clean,lane:detectLane(clean),agent:assignAgent(clean),priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${assignAgent(clean)}; pipeline ${(AGENT_PIPELINES[assignAgent(clean)]||[]).join(" → ")}`,time:nowPH()}]};
-  t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();submitTicketToBrain(t);return t;
+function cleanTicketCommand(command){return String(command||"").replace(/^\s*(please\s+)?(flag|ticket|task)\s*[:\-]\s*/i,"").replace(/^\s*(flag|ticket|task)\s+(this|that|it)\s*[:\-]?\s*/i,"").trim().slice(0,300);}
+function createTicket(command,source="command",opts={}){
+  const clean=cleanTicketCommand(command); if(!clean)return null;
+  /* Dedupe prefix fallback + create_ticket tool for same instruction (60s). */
+  const dup=tickets.find(t=>cleanTicketCommand(t.command).toLowerCase()===clean.toLowerCase()&&Date.now()-(t.createdMs||0)<60000);
+  if(dup)return dup;
+  const agent=AGENT_PIPELINES[opts.agent]?opts.agent:assignAgent(clean);
+  const t={id:nextTicketCode(),command:clean,lane:opts.lane||detectLane(clean),agent,priority:["P0","P1","P2"].includes(opts.priority)?opts.priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),createdMs:Date.now(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${agent}; pipeline ${(AGENT_PIPELINES[agent]||[]).join(" → ")}`,time:nowPH()}]};
+  t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();
+  t.brainPromise=submitTicketToBrain(t); return t;
+}
+/* Actual callable tool backend for Grok realtime create_ticket. Awaits Brain sync. */
+async function createTicketTool(args={}){
+  const command=cleanTicketCommand(args.command||args.title||args.task||"");
+  if(!command)return {ok:false,error:"command required"};
+  const t=createTicket(command,"voice tool",{agent:args.agent,priority:args.priority,lane:args.lane});
+  if(!t)return {ok:false,error:"command required"};
+  const brain=await (t.brainPromise||submitTicketToBrain(t)).catch(()=>({ok:false}));
+  return {ok:!!brain.ok,ticket_id:t.id,command:t.command,assigned_agent:t.agent,priority:t.priority,status:t.status,gate:t.gate,brain_sync:t.brainSync,
+    message:brain.ok?`Ticket ${t.id} created in Brain, assigned ${t.agent}.`:`Ticket ${t.id} created locally, Brain sync pending/export fallback.`};
 }
 async function submitTicketToBrain(t){
   const cfg=window.CADLUM_CONFIG||{};
@@ -578,7 +594,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   sync();
 })();
 window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
-  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice");return null;},
+  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool,
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
   submitTicketToBrain,

@@ -89,6 +89,30 @@ const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
   start();
 })();
 
+
+/* ---------- robot effects: emotion, greet, celebrate, sleep/wake ---------- */
+const RobotFx = (() => {
+  let emotionTimer=0, sleepTimer=0;
+  const body=document.body;
+  function pulse(cls,ms){ if(reduced) return; body.classList.remove(cls); void body.offsetWidth;
+    body.classList.add(cls); setTimeout(()=>body.classList.remove(cls),ms); }
+  function emotion(name,ms=2600){ body.dataset.emotion=name; clearTimeout(emotionTimer);
+    emotionTimer=setTimeout(()=>delete body.dataset.emotion,ms); }
+  function success(){ emotion("success"); pulse("nod",1500); pulse("shoot",1250); }
+  function celebrate(){ emotion("success",3200); pulse("celebrate",2600); pulse("shoot",1250); pulse("nod",1500); }
+  function fail(){ emotion("fail"); pulse("shake",1200); }
+  function warn(){ emotion("warn"); pulse("shake",1200); }
+  function greet(){ emotion("success",2600); pulse("greeting",2400); pulse("shoot",1250); wake(); }
+  function wake(){ body.classList.remove("sleep"); armSleep(); }
+  function armSleep(){ clearTimeout(sleepTimer); if(reduced) return;
+    sleepTimer=setTimeout(()=>{ const v=body.dataset.voice||"idle";
+      if(v==="idle" && !body.classList.contains("panelOpen")) body.classList.add("sleep"); else armSleep(); },45000); }
+  ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,wake,{passive:true}));
+  armSleep();
+  return {success,celebrate,fail,warn,greet,wake,emotion};
+})();
+window.CadlumRobotFx = RobotFx;
+
 /* ---------- panel content builders (data hidden until tab opened) ---------- */
 const card = (big,label,sub="") =>
   `<div class="card reveal"><div class="big">${esc(big)}</div>${esc(label)}${sub?`<br><span class="muted">${esc(sub)}</span>`:""}</div>`;
@@ -201,6 +225,7 @@ function showTab(name){
   $("#panelBody").scrollTop = 0;
   panel.hidden = false;
   document.body.classList.add("panelOpen");
+  RobotFx.wake(); RobotFx.success();
   panel.classList.remove("opening"); void panel.offsetWidth; panel.classList.add("opening");
   $$("#panelBody .reveal").forEach((el,i)=>{
     el.style.transitionDelay = Math.min(i*55, 440) + "ms";
@@ -253,6 +278,7 @@ $("#enterBtn").onclick = () => {
   try{ localStorage.setItem("cadlumEntered", "1"); }catch(e){}
   let saved = null; try{ saved = localStorage.getItem("cadlumOpenTab"); }catch(e){}
   enterApp(saved);
+  RobotFx.greet();
 };
 $("#lockBtn").onclick = () => {
   try{ localStorage.removeItem("cadlumEntered"); localStorage.removeItem("cadlumOpenTab"); }catch(e){}
@@ -379,10 +405,12 @@ async function runTrace(q, inputKind, voice){
   if(!await set(idx, meta.intent==="unknown" ? "fallback" : "ok")) return null;
   const run = {query:q.slice(0,120), input:inputKind, intent:meta.intent,
     time:new Date().toLocaleString("en-PH",{hour12:true}), steps, answer:a.text};
+  if(meta.intent==="unknown") RobotFx.warn(); else RobotFx.celebrate();
   saveTrace(run);
   return run;
 }
 function traceVoiceFail(detail){
+  RobotFx.fail();
   const steps=[{label:"Input",detail:"voice",status:"fail"},
     {label:"Intent",detail:"—",status:"pending"},{label:"Data",detail:"—",status:"pending"},
     {label:"Model",detail:"Browser",status:"pending"},{label:"Answer",detail:"try text",status:"fallback"}];
@@ -436,5 +464,6 @@ window.Cadlum = {answer, showTab, closePanel, runTrace, send, traceLog:()=>trace
   traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
 $("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };
 $("#micBtn").onclick = () => {
+  RobotFx.wake();
   if(window.CadlumVoice && CadlumVoice.toggleMic) CadlumVoice.toggleMic();
 };

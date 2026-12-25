@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadlum AI — Command Center</title>
 <meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
-<link rel="stylesheet" href="css/jarvis.css?v=11">
+<link rel="stylesheet" href="css/jarvis.css?v=12">
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
@@ -65,6 +65,13 @@
           </linearGradient>
         </defs>
 
+        <!-- star trail + shooting star (success) -->
+        <g class="starTrail" fill="#bff1ff" aria-hidden="true">
+          <circle cx="212" cy="520" r="4"/><circle cx="196" cy="548" r="3.4"/><circle cx="182" cy="574" r="2.8"/>
+          <circle cx="388" cy="520" r="4"/><circle cx="404" cy="548" r="3.4"/><circle cx="418" cy="574" r="2.8"/>
+          <circle cx="252" cy="592" r="2.4"/><circle cx="348" cy="592" r="2.4"/>
+        </g>
+        <g class="shootingStar" aria-hidden="true"><path d="M96 92 L196 52" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><circle cx="202" cy="50" r="5" fill="#ffffff"/></g>
         <!-- orbit rings -->
         <g class="orbits" fill="none" stroke="#4fc9f5" stroke-opacity=".5">
           <ellipse class="orbit o1" cx="300" cy="400" rx="255" ry="72"/>
@@ -76,28 +83,43 @@
         <circle class="sat s3" r="2.6" fill="#ffffff"/>
 
         <g class="robotBody">
+          <!-- hologram hands + funnel (tab open) -->
+          <g class="holo" aria-hidden="true">
+            <path d="M238 300 h124 l-42 44 v34 l-40-18 v-16 Z" fill="rgba(84,216,255,.14)" stroke="#54d8ff" stroke-width="1.6"/>
+            <path d="M262 322 h76 M282 344 h36" stroke="#9feaff" stroke-width="1.4"/>
+            <ellipse cx="300" cy="300" rx="82" ry="12" fill="none" stroke="#54d8ff" stroke-opacity=".6"/>
+            <ellipse cx="300" cy="392" rx="54" ry="9" fill="none" stroke="#54d8ff" stroke-opacity=".45"/>
+          </g>
+          <ellipse class="hand handL" cx="196" cy="430" rx="20" ry="34" fill="url(#armor)"/>
+          <ellipse class="hand handR" cx="404" cy="430" rx="20" ry="34" fill="url(#armor)"/>
           <!-- torso / shoulders -->
           <path d="M300 300 C240 300 205 322 168 348 C118 384 96 428 104 470 C140 452 176 452 204 474 C222 540 258 596 300 624 C342 596 378 540 396 474 C424 452 460 452 496 470 C504 428 482 384 432 348 C395 322 360 300 300 300 Z" fill="url(#armor)"/>
           <path d="M300 300 C262 300 232 314 206 334 C238 356 268 398 282 452 C290 510 294 566 300 624 C306 566 310 510 318 452 C332 398 362 356 394 334 C368 314 338 300 300 300 Z" fill="url(#armorDark)" opacity=".92"/>
           <!-- shoulder plates -->
           <path d="M168 348 C128 378 106 416 104 470 C142 450 182 450 212 476 C196 424 184 382 168 348 Z" fill="url(#armor)" opacity=".95"/>
           <path d="M432 348 C472 378 494 416 496 470 C458 450 418 450 388 476 C404 424 416 382 432 348 Z" fill="url(#armor)" opacity=".95"/>
+          <path class="waveArm" d="M438 360 C486 330 512 286 506 238 C522 252 528 282 516 318 C504 356 474 386 446 398 Z" fill="url(#armor)"/>
           <!-- chest light lines -->
           <path d="M300 356 L300 560" stroke="#54d8ff" stroke-width="2" stroke-opacity=".8"/>
           <path d="M238 372 C262 396 282 420 292 452 M362 372 C338 396 318 420 308 452" fill="none" stroke="#54d8ff" stroke-width="1.6" stroke-opacity=".55"/>
           <!-- core -->
           <circle class="coreHalo" cx="300" cy="404" r="58" fill="url(#coreGlow)"/>
-          <circle cx="300" cy="404" r="27" fill="none" stroke="#aeeaff" stroke-width="2"/>
+          <circle class="coreRing" cx="300" cy="404" r="27" fill="none" stroke="#aeeaff" stroke-width="2"/>
           <circle class="corePulse" cx="300" cy="404" r="15" fill="url(#coreGlow)"/>
           <circle cx="300" cy="404" r="6" fill="#ffffff"/>
           <!-- neck -->
           <path d="M272 252 h56 l8 56 c-24 10-48 10-72 0 Z" fill="url(#armorDark)"/>
           <path d="M278 268 h44 M280 284 h40" stroke="#54d8ff" stroke-opacity=".5"/>
           <!-- head -->
+          <g class="robotHead">
           <path d="M300 42 C356 42 388 88 386 148 C384 206 352 262 300 276 C248 262 216 206 214 148 C212 88 244 42 300 42 Z" fill="url(#armor)"/>
           <path d="M300 66 C344 66 368 102 366 150 C364 198 340 242 300 254 C260 242 236 198 234 150 C232 102 256 66 300 66 Z" fill="url(#visor)"/>
-          <path d="M252 210 C272 234 328 234 348 210" fill="none" stroke="#54d8ff" stroke-width="2.4" stroke-linecap="round"/>
+          <ellipse class="eye eyeL" cx="272" cy="158" rx="10" ry="16" fill="#54d8ff"/>
+          <ellipse class="eye eyeR" cx="328" cy="158" rx="10" ry="16" fill="#54d8ff"/>
+          <path class="happyEyes" d="M258 162 C266 148 278 148 286 162 M314 162 C322 148 334 148 342 162" fill="none" stroke="#54d8ff" stroke-width="4" stroke-linecap="round"/>
+          <path class="mouth" d="M252 210 C272 234 328 234 348 210" fill="none" stroke="#54d8ff" stroke-width="2.4" stroke-linecap="round"/>
           <ellipse cx="268" cy="104" rx="26" ry="42" fill="#ffffff" opacity=".28" transform="rotate(-18 268 104)"/>
+          </g>
         </g>
 
         <!-- ground rings -->
@@ -154,7 +176,7 @@
 
 <script src="data/snapshot.js?v=4"></script>
 <script src="data/config.js?v=2"></script>
-<script src="js/jarvis.js?v=11"></script>
+<script src="js/jarvis.js?v=12"></script>
 <script src="js/grok-voice.js?v=4"></script>
 </body>
 </html>

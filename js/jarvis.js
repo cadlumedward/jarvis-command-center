@@ -415,6 +415,23 @@ $("#textToggle").onclick = () => {
 };
 $("#sendBtn").onclick = () => send(false);
 $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
+/* Compact captions: reveal box when transcript/answer updates, keep latest visible */
+(function(){
+  const box=$("#captionBox"), body=$("#captionBody"), toggle=$("#captionToggle");
+  if(!box||!body||!toggle) return;
+  toggle.onclick=()=>{
+    const collapsed=box.classList.toggle("collapsed");
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+    toggle.title=collapsed?"Expand captions":"Collapse captions";
+  };
+  const sync=()=>{
+    const has=["#heard","#answer"].some(sel=>{const el=$(sel);return el&&!el.hidden&&el.textContent.trim();});
+    box.hidden=!has;
+    if(has) requestAnimationFrame(()=>{body.scrollTop=body.scrollHeight;});
+  };
+  ["#heard","#answer"].forEach(sel=>{const el=$(sel);if(el)new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});});
+  sync();
+})();
 window.Cadlum = {answer, showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
   traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
 $("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };

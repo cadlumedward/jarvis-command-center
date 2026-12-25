@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cadlum AI — Command Center</title>
 <meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
-<link rel="stylesheet" href="css/jarvis.css?v=10">
+<link rel="stylesheet" href="css/jarvis.css?v=11">
 </head>
 <body>
 <canvas id="stars" aria-hidden="true"></canvas>
@@ -122,8 +122,15 @@
 
   <footer>
     <button id="traceStrip" type="button" hidden title="Open step trace audit log" aria-label="Open step trace audit log"></button>
-    <div id="heard" role="status" aria-live="polite" hidden></div>
-    <div id="answer" role="status" hidden></div>
+    <section id="captionBox" hidden aria-label="Cadlum AI captions">
+      <button id="captionToggle" type="button" aria-expanded="true" title="Collapse captions">
+        <span>Captions</span><span id="captionChevron" aria-hidden="true">⌄</span>
+      </button>
+      <div id="captionBody">
+        <div id="heard" role="status" aria-live="polite" hidden></div>
+        <div id="answer" role="status" hidden></div>
+      </div>
+    </section>
     <div id="voiceDock">
       <button id="micBtn" type="button" title="Talk to Cadlum AI" aria-label="Talk to Cadlum AI" aria-pressed="false">
         <span class="micRing r1" aria-hidden="true"></span><span class="micRing r2" aria-hidden="true"></span>
@@ -147,7 +154,7 @@
 
 <script src="data/snapshot.js?v=4"></script>
 <script src="data/config.js?v=2"></script>
-<script src="js/jarvis.js?v=10"></script>
+<script src="js/jarvis.js?v=11"></script>
 <script src="js/grok-voice.js?v=4"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Seed snapshot — verified 2026-12-25 PH. NO secrets, NO staff emails, NO raw payroll rows.
 // Live data replaces this via proxy (see docs/CONNECTORS.md). Amounts are owner-visible aggregates only.
-window.JARVIS_SNAPSHOT = {
+window.CADLUM_SNAPSHOT = {
   asOf: "2026-12-25 23:40 PH",
   credits: { remRemainingPct: 40, reset: "Dec 27 5:40 PM PH", grokHandback: "Jan 1, 2027 3:49 PM PH" },
   lanes: {
@@ -28,7 +28,19 @@ window.JARVIS_SNAPSHOT = {
   blockers:["Apps Script backend access (live staff/payroll API)","Pet 2nd video + personal backup graphics",
     "IG professional-account decision","7 Julius approved w/o Earnings row + 3 duplicate Earnings IDs",
     "REM QA Labeler unassigned","Owner logged-in dashboard retest"],
+  funnels:{
+    growth:{label:"Engagement → Clicks → Sales (REM)",note:"No product posts yet Dec 25 — native Shopee tagging starts Dec 26 slots.",
+      stages:[["Followers",12],["Views (7d)",4],["Engagements",0],["Product clicks",0],["Sales",0]]},
+    content:{label:"Content (Edward + REM)",note:"40 edited ready (REM) · 106 REM approved need edit · tracker awaiting native tag.",
+      stages:[["Uploaded",755],["Approved",676],["Edited ready (REM)",40],["Posted",0]]},
+    audit:{label:"Video Audit (Edward + REM)",note:"Approved-only pay $0.075/video. Next audit 5:00 AM / 11:30 PM PH.",
+      stages:[["Uploaded",755],["Approved",676],["Rejected",43],["Duplicate",35],["Pending",1]]},
+    payroll:{label:"Payroll (REM)",note:"Mark Paid = Edward only. Staff system maintenance until Jan 3, testers only.",
+      stages:[["Approved videos",146],["Pending pay","$10.95"],["Paid","$0"]]}
+  },
   brain:{ root:"https://drive.google.com/drive/folders/1Xp46HcESIyQMzsafRPY46YpMUFiSbR8u",
     owner:"https://cadlumedward.github.io/owner/", staff:"https://cadlumedward.github.io/staff/",
     staffRem:"https://cadlumedward.github.io/staff/?ws=rem" }
 };
+
+window.JARVIS_SNAPSHOT=window.CADLUM_SNAPSHOT;

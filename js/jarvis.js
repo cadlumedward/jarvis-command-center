@@ -1,38 +1,258 @@
-const S=window.JARVIS_SNAPSHOT,$=s=>document.querySelector(s);
-$("#enterBtn").onclick=()=>{$("#authGate").hidden=true;$("#app").hidden=false;render("all")};
-function laneCard(k,l){return `<section class="panel lane" data-lane="${k}"><h2>${l.label}</h2><p class="muted">${l.goal}</p>
-<div class="grid"><div class="card"><div class="big">${l.approved}</div>Approved</div>
-<div class="card"><div class="big">${l.pending}</div>Pending audit</div>
-<div class="card"><div class="big">${l.uploads}</div>Uploads</div>
-${l.pendingPayUSD?`<div class="card"><div class="big">$${l.pendingPayUSD.toFixed(2)}</div>Pending pay (approved-only)</div>`:""}</div>
-<table><tr><th>Staff</th><th>Uploads</th><th>Approved</th><th>Pending</th></tr>
-${l.staff.map(s=>`<tr><td>${s.name}</td><td>${s.uploads}</td><td>${s.approved}</td><td>${s.pendingUSD?"$"+s.pendingUSD.toFixed(2):"—"}</td></tr>`).join("")}</table>
-<p class="muted">${l.channels.join(" · ")}</p></section>`}
-function render(lane){$("#asOf").textContent="Snapshot "+S.asOf+" · read-only connectors · separate from owner/staff dashboards";
-$("#coreStats").innerHTML=`<div class="grid"><div class="card"><div class="big">${S.credits.remRemainingPct}%</div>REM credits remaining<br><span class="muted">reset ${S.credits.reset}</span></div>
-<div class="card"><div class="big">${S.lanes.rem.approved+S.lanes.edward.approved}</div>Total approved videos</div>
-<div class="card"><div class="big warn">${S.blockers.length}</div>Open blockers</div></div>`;
-$("#lanes").innerHTML=Object.entries(S.lanes).filter(([k])=>lane==="all"||lane===k).map(([k,l])=>laneCard(k,l)).join("");
-$("#agentGrid").innerHTML=S.agents.map(a=>`<div class="card"><b>${a.name}</b><br>${a.role}<br><span class="muted">${a.status}</span></div>`).join("");
-$("#sched").innerHTML="<table>"+S.schedule.map(s=>`<tr><td>${s.time} PH</td><td>${s.task}</td></tr>`).join("")+"</table>";
-$("#dec26").innerHTML="<table><tr><th>Slot</th><th>Kusina</th><th>Beauty</th><th>Pet</th></tr>"+
-S.dec26.map(d=>`<tr><td>${d.slot}</td><td>${d.kusina}</td><td>${d.beauty}</td><td>${d.pet}</td></tr>`).join("")+"</table>";
-$("#blockers").innerHTML=S.blockers.map(b=>`<div class="card warn">⚠ ${b}</div>`).join("");
-$("#links").innerHTML=Object.entries(S.brain).map(([k,v])=>`<a href="${v}" target="_blank" rel="noopener">${k}</a>`).join("");}
-document.querySelectorAll(".laneToggle button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".laneToggle button").forEach(x=>x.classList.remove("on"));b.classList.add("on");render(b.dataset.lane)});
-$("#search").oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll(".card,.lane").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none")};
-function answer(q){q=q.toLowerCase();
-if(q.includes("rem")&&q.includes("pay"))return `REM pending $${S.lanes.rem.pendingPayUSD} — Mimipot $8.70, Maica $2.25. Approved-only $0.075. Mark Paid = Edward only.`;
-if(q.includes("pending")||q.includes("audit"))return `Pending audit: REM 0, Edward 1. Next audit 5:00 AM / 11:30 PM PH.`;
-if(q.includes("next post")||q.includes("posting"))return `Dec 26 Slot #1 9:30 AM: Kusina Egg Whisk, Beauty Simple Refreshing, Pet Wassupet. Slot #2 12:30 PM, Pet hold.`;
-if(q.includes("blocker"))return S.blockers.join(" · ");
-if(q.includes("credit"))return `REM credits ${S.credits.remRemainingPct}% remaining, reset ${S.credits.reset}. Grok handback ${S.credits.grokHandback}.`;
-return "Try: rem payroll · pending audit · next post · blockers · credits";}
-function send(){const a=answer($("#cmd").value);$("#answer").textContent=a;
-if(window.speechSynthesis&&$("#cmd").dataset.voice){speechSynthesis.speak(new SpeechSynthesisUtterance(a))}}
-$("#sendBtn").onclick=send;$("#cmd").onkeydown=e=>{if(e.key==="Enter")send()};
-$("#micBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR){$("#voiceState").textContent="Voice not supported — use Chrome";return}
-const r=new SR();r.lang="en-PH";$("#voiceState").textContent="Listening…";
-r.onresult=e=>{$("#cmd").value=e.results[0][0].transcript;$("#cmd").dataset.voice=1;send()};
-r.onend=()=>$("#voiceState").textContent="Voice standby";r.start()};
+/* Cadlum AI — minimalist galaxy command center. Read-only, separate from owner/staff dashboards. */
+const S = window.CADLUM_SNAPSHOT || window.JARVIS_SNAPSHOT;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- galaxy canvas: stars + drifting particles ---------- */
+(function galaxy(){
+  const cv = $("#stars"), ctx = cv.getContext("2d");
+  let W, H, stars = [], parts = [], px = 0, py = 0, tx = 0, ty = 0;
+  function size(){
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    const n = Math.min(340, Math.floor(W * H / 6500));
+    stars = Array.from({length:n}, () => ({
+      x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.4+.3,
+      d: Math.random()*.9+.15, tw: Math.random()*Math.PI*2, sp: Math.random()*.02+.004
+    }));
+    parts = Array.from({length:42}, () => ({
+      x: Math.random()*W, y: Math.random()*H, r: Math.random()*2.2+.6,
+      vx: (Math.random()-.5)*.16, vy: -Math.random()*.22-.05, a: Math.random()*.5+.15
+    }));
+  }
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    px += (tx-px)*.04; py += (ty-py)*.04;
+    for(const s of stars){
+      const a = .35 + .65*Math.abs(Math.sin(s.tw + t*s.sp));
+      ctx.globalAlpha = a; ctx.fillStyle = "#cfeaff";
+      ctx.beginPath(); ctx.arc(s.x + px*26*s.d, s.y + py*18*s.d, s.r, 0, 7); ctx.fill();
+    }
+    for(const p of parts){
+      ctx.globalAlpha = p.a; ctx.fillStyle = "#54d8ff";
+      ctx.shadowColor = "#54d8ff"; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.arc(p.x + px*44, p.y + py*30, p.r, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0;
+      if(!reduced){ p.x += p.vx; p.y += p.vy;
+        if(p.y < -6){ p.y = H+6; p.x = Math.random()*W; }
+        if(p.x < -6) p.x = W+6; if(p.x > W+6) p.x = -6; }
+    }
+    ctx.globalAlpha = 1;
+    if(!reduced) requestAnimationFrame(draw);
+  }
+  size(); addEventListener("resize", size);
+  addEventListener("pointermove", e => {
+    tx = e.clientX/innerWidth - .5; ty = e.clientY/innerHeight - .5;
+    if(!reduced){
+      $("#robotWrap").style.translate = `${tx*-14}px ${ty*-9}px`;
+      $$(".nebula,.planet").forEach((el,i)=>{
+        const f = (i+1)*7; el.style.translate = `${tx*f}px ${ty*f*.7}px`;
+      });
+    }
+  });
+  requestAnimationFrame(draw);
+  /* satellite dots ride the orbit ellipses */
+  const sats = [[".s1",255,72,400,26000],[".s2",205,56,430,18000],[".s3",285,88,368,38000]];
+  if(!reduced) (function orbit(t){
+    for(const [sel,rx,ry,cy,per] of sats){
+      const el = $(sel); if(!el) continue;
+      const a = (t/per)*Math.PI*2;
+      el.setAttribute("cx", 300 + Math.cos(a)*rx);
+      el.setAttribute("cy", cy + Math.sin(a)*ry);
+    }
+    requestAnimationFrame(orbit);
+  })(0);
+})();
+
+/* ---------- panel content builders (data hidden until tab opened) ---------- */
+const card = (big,label,sub="") =>
+  `<div class="card reveal"><div class="big">${esc(big)}</div>${esc(label)}${sub?`<br><span class="muted">${esc(sub)}</span>`:""}</div>`;
+const sec = t => `<h3 class="sec reveal">${esc(t)}</h3>`;
+const table = (head,rows) =>
+  `<div class="reveal"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${
+    rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+
+function funnelHTML(f){
+  const max = Math.max(...f.stages.map(s=>parseFloat(String(s[1]).replace(/[^0-9.]/g,""))||0), 1);
+  return `<div class="funnel reveal"><h4>${esc(f.label)}</h4>${
+    f.stages.map(([label,val],i)=>{
+      const num = parseFloat(String(val).replace(/[^0-9.]/g,""))||0;
+      const w = Math.max(34, Math.round(100 - i*(66/Math.max(f.stages.length-1,1))));
+      const pct = i===0 ? "" : ` · ${max?Math.round(num/max*100):0}% of top`;
+      return `<div class="fstage" data-w="${w}" style="width:${reduced?w:18}%"><span class="fv">${esc(val)}</span> <span class="fl">${esc(label)}${pct}</span></div>`;
+    }).join("")}<p class="fnote">${esc(f.note)}</p></div>`;
+}
+
+const VIEWS = {
+  overview: () => `
+    <p class="muted reveal">Snapshot ${esc(S.asOf)} · read-only · separate from owner/staff dashboards</p>
+    <div class="grid reveal">
+      ${card(S.credits.remRemainingPct+"%","REM credits remaining","reset "+S.credits.reset)}
+      ${card(S.lanes.rem.approved+S.lanes.edward.approved,"Approved videos","Edward "+S.lanes.edward.approved+" · REM "+S.lanes.rem.approved)}
+      ${card(S.lanes.rem.pending+S.lanes.edward.pending,"Pending audit","next 5:00 AM / 11:30 PM PH")}
+      ${card(S.blockers.length,"Open blockers","see Brain tab")}
+    </div>
+    ${sec("Lanes")}
+    ${table(["Lane","Goal","Uploads","Approved","Pending"],
+      Object.values(S.lanes).map(l=>[l.label,l.goal,l.uploads,l.approved,l.pending]))}
+    ${sec("Mission timeline (PH)")}
+    ${table(["Time","Task"], S.schedule.map(s=>[s.time,s.task]))}
+    <p class="muted reveal">Staff system maintenance until Jan 3, 2027 — testers only login. Grok handback ${esc(S.credits.grokHandback)}.</p>`,
+
+  funnels: () => `
+    <p class="muted reveal">Engagement → clicks → sales. Snapshot ${esc(S.asOf)}.</p>
+    ${Object.values(S.funnels).map(funnelHTML).join("")}`,
+
+  staff: () => `
+    <p class="muted reveal">Maintenance until Jan 3, 2027 — only testers can log in. Approved-only pay $0.075/video.</p>
+    ${Object.values(S.lanes).map(l=>`
+      ${sec(l.label)}
+      <div class="grid reveal">
+        ${card(l.uploads,"Uploads")}${card(l.approved,"Approved")}${card(l.pending,"Pending audit")}
+        ${l.pendingPayUSD?card("$"+l.pendingPayUSD.toFixed(2),"Pending pay","Mark Paid = Edward only"):""}
+      </div>
+      ${table(["Staff","Uploads","Approved","Pending"],
+        l.staff.map(s=>[s.name,s.uploads,s.approved,s.pendingUSD?"$"+s.pendingUSD.toFixed(2):"—"]))}
+    `).join("")}`,
+
+  channels: () => `
+    ${sec("REM · Yie Ang")}
+    <div class="reveal">${S.lanes.rem.channels.map(c=>`<span class="chip">${esc(c)}</span>`).join("")}</div>
+    <p class="muted reveal">Followers — Kusina ${S.lanes.rem.followers.Kusina} · Beauty ${S.lanes.rem.followers.Beauty} · Pet ${S.lanes.rem.followers.Pet}. 2 posts/day/channel, graphic always, native Shopee tagging, no manual links.</p>
+    ${sec("Edward")}
+    <div class="reveal">${S.lanes.edward.channels.map(c=>`<span class="chip">${esc(c)}</span>`).join("")}</div>
+    ${sec("Dec 26 posting allocation")}
+    ${table(["Slot PH","Kusina","Beauty","Pet"],
+      S.dec26.map(d=>[d.slot,d.kusina,d.beauty,d.pet]))}
+    <p class="muted reveal">QA: 40% leniency Kusina/Pet/personal · Beauty 100% exact · mismatch = hold, no post.</p>`,
+
+  agents: () => `
+    <div class="grid">${S.agents.map(a=>
+      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span></div>`).join("")}
+    </div>
+    ${sec("Credit relay")}
+    <p class="reveal">REM credits <b>${S.credits.remRemainingPct}%</b> remaining, reset ${esc(S.credits.reset)}.
+    At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Grok Bot Jan 1.</p>`,
+
+  brain: () => `
+    ${sec("Blockers")}
+    ${S.blockers.map(b=>`<div class="card reveal" style="margin:8px 0"><span class="warn">⚠</span> ${esc(b)}</div>`).join("")}
+    ${sec("Brain + dashboards (read-only links)")}
+    <div class="reveal">
+      <a class="linkBtn" href="${S.brain.root}" target="_blank" rel="noopener">Drive Brain — system of record ↗</a>
+      <a class="linkBtn" href="${S.brain.owner}" target="_blank" rel="noopener">Owner dashboard ↗</a>
+      <a class="linkBtn" href="${S.brain.staff}" target="_blank" rel="noopener">Staff dashboard (Edward) ↗</a>
+      <a class="linkBtn" href="${S.brain.staffRem}" target="_blank" rel="noopener">Staff dashboard (REM) ↗</a>
+    </div>
+    <p class="muted reveal">Muse accounts connect via Brain HANDOFF §6 + credit handoff log — no direct Muse API. Nothing here modifies owner/staff code.</p>`
+};
+
+/* ---------- tabs ---------- */
+let openTab = null;
+const io = ("IntersectionObserver" in window && !reduced)
+  ? new IntersectionObserver(es => es.forEach(e => {
+      if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); }
+    }), {root: $("#panelBody"), threshold: .12})
+  : null;
+
+function showTab(name){
+  const panel = $("#panel");
+  if(openTab === name){ closePanel(); return; }
+  openTab = name;
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  $("#panelTitle").textContent = name;
+  $("#panelBody").innerHTML = VIEWS[name]();
+  $("#panelBody").scrollTop = 0;
+  panel.hidden = false;
+  document.body.classList.add("panelOpen");
+  panel.classList.remove("opening"); void panel.offsetWidth; panel.classList.add("opening");
+  $$("#panelBody .reveal").forEach((el,i)=>{
+    el.style.transitionDelay = Math.min(i*55, 440) + "ms";
+    if(io) io.observe(el); else el.classList.add("in");
+  });
+  /* funnel stages grow when scrolled into view */
+  $$("#panelBody .fstage").forEach(el=>{
+    if(reduced) return;
+    const grow = () => { el.style.width = el.dataset.w + "%"; };
+    if(io){ const o = new IntersectionObserver(es=>es.forEach(e=>{
+      if(e.isIntersecting){ grow(); o.disconnect(); } }), {root:$("#panelBody"), threshold:.3});
+      o.observe(el);
+    } else grow();
+  });
+}
+function closePanel(){
+  openTab = null;
+  $("#panel").hidden = true;
+  document.body.classList.remove("panelOpen");
+  $$("#tabs button").forEach(b => b.classList.remove("on"));
+}
+$$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("#panelClose").onclick = closePanel;
+$("#homeBtn").onclick = closePanel;
+addEventListener("keydown", e => { if(e.key === "Escape") closePanel(); });
+
+/* scroll movement: panel scroll parallaxes robot + galaxy */
+$("#panelBody").addEventListener("scroll", e => {
+  if(reduced) return;
+  const y = e.target.scrollTop;
+  $("#robotWrap").style.transform = `translateY(${y*-0.06}px) scale(${Math.max(.94, 1 - y*0.00004)})`;
+  $$(".nebula").forEach((el,i)=>{ el.style.marginTop = (y*(0.03+i*0.02)) + "px"; });
+}, {passive:true});
+
+/* ---------- enter gate ---------- */
+$("#enterBtn").onclick = () => {
+  $("#authGate").hidden = true;
+  $("#app").hidden = false;
+  $("#asOf").textContent = "Snapshot " + S.asOf + " · read-only";
+  $("#cmd").focus();
+};
+
+/* ---------- commands: text + voice ---------- */
+function answer(q){
+  q = q.toLowerCase();
+  if(q.includes("rem") && (q.includes("pay") || q.includes("salary")))
+    return {tab:"staff", text:`REM pending $${S.lanes.rem.pendingPayUSD.toFixed(2)} — Mimipot $8.70, Maica $2.25. Approved-only $0.075/video. Mark Paid = Edward only.`};
+  if(q.includes("funnel") || q.includes("sales") || q.includes("click"))
+    return {tab:"funnels", text:"Funnels open — engagement → clicks → sales, plus content, audit, payroll. No product posts yet Dec 25; native tagging starts Dec 26."};
+  if(q.includes("pending") || q.includes("audit"))
+    return {tab:"funnels", text:"Pending audit: REM 0, Edward 1. Next audit 5:00 AM / 11:30 PM PH."};
+  if(q.includes("next post") || q.includes("posting") || q.includes("schedule"))
+    return {tab:"channels", text:"Dec 26 Slot #1 9:30 AM: Kusina Egg Whisk, Beauty Simple Refreshing, Pet Wassupet. Slot #2 12:30 PM, Pet hold."};
+  if(q.includes("blocker"))
+    return {tab:"brain", text:S.blockers.join(" · ")};
+  if(q.includes("credit") || q.includes("agent"))
+    return {tab:"agents", text:`REM credits ${S.credits.remRemainingPct}% remaining, reset ${S.credits.reset}. Grok handback ${S.credits.grokHandback}.`};
+  if(q.includes("staff"))
+    return {tab:"staff", text:"Staff system maintenance until Jan 3, 2027 — testers only login. REM: Mimipot 116 approved, Maica 30. Edward: Julius 342, Irizze 150."};
+  if(q.includes("brain"))
+    return {tab:"brain", text:"Brain tab open — Drive Brain, dashboards, blockers."};
+  if(q.includes("overview") || q.includes("status"))
+    return {tab:"overview", text:`676 approved videos total, 1 pending audit, ${S.blockers.length} blockers, REM credits ${S.credits.remRemainingPct}%.`};
+  if(q.includes("home") || q.includes("close"))
+    return {tab:null, text:"Home."};
+  return {tab:null, text:"Try: rem payroll · funnels · pending audit · next post · blockers · credits · staff"};
+}
+function send(voice){
+  const q = $("#cmd").value.trim(); if(!q) return;
+  const a = answer(q);
+  const box = $("#answer"); box.hidden = false; box.textContent = a.text;
+  if(a.tab) showTab(a.tab); else if(/home|close/i.test(q)) closePanel();
+  if(voice && window.speechSynthesis){
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(a.text));
+  }
+}
+$("#sendBtn").onclick = () => send(false);
+$("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
+$("#micBtn").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ $("#voiceState").textContent = "Voice: use Chrome"; return; }
+  const r = new SR(); r.lang = "en-PH";
+  $("#voiceState").textContent = "Listening…";
+  $("#micBtn").classList.add("listening");
+  r.onresult = e => { $("#cmd").value = e.results[0][0].transcript; send(true); };
+  r.onerror = () => { $("#voiceState").textContent = "Voice standby"; };
+  r.onend = () => { $("#voiceState").textContent = "Voice standby"; $("#micBtn").classList.remove("listening"); };
+  r.start();
+};

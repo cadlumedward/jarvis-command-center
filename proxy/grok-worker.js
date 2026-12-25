@@ -49,6 +49,18 @@ export default {
         return json({ok:true,id:t.id,fileId:d.fileId||d.id||"",name:d.name||(t.id+".md"),duplicate:Boolean(d.duplicate)});
       }catch(e){ return json({error:"ticket write failed",detail:String(e.message||e).slice(0,200)},502); }
     }
+    if (url.pathname==="/tickets/events" && req.method==="GET") {
+      if (origin && origin!==allowed) return json({error:"origin not allowed"},403);
+      if (!driveConfigured) return json({error:"Brain ticket webhook not configured"},503);
+      try{const u=new URL(env.BRAIN_TICKET_WEBHOOK);
+        u.searchParams.set("action","events");u.searchParams.set("since",url.searchParams.get("since")||"0");
+        u.searchParams.set("token",env.BRAIN_TICKET_TOKEN||"");
+        u.searchParams.set("folderId",env.BRAIN_TICKETS_FOLDER_ID||BRAIN00);
+        const r=await fetch(u.toString(),{redirect:"follow"});const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.ok===false)return json({ok:false,error:String(d.error||"events read failed — Apps Script doGet update needed").slice(0,240)},502);
+        return json({ok:true,events:d.events||[],server_time:d.server_time||Date.now()});
+      }catch(e){return json({ok:false,error:"events read failed"},502);}
+    }
     const ticketMatch=url.pathname.match(/^\/tickets\/(CI\d{5,})$/i);
     if (ticketMatch && req.method==="GET") {
       if (origin && origin!==allowed) return json({error:"origin not allowed"},403);

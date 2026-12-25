@@ -21,6 +21,20 @@ function doPost(e){
 function doGet(e){
   const p = (e && e.parameter) || {};
   if(!tokenOk(p.token)) return out({ok:false,error:'bad token'});
+  if(p.action === 'events'){
+    const since = Number(p.since || 0), folder = DriveApp.getFolderById(p.folderId || BRAIN00);
+    const files = folder.getFiles(), events = [];
+    while(files.hasNext()){ const f = files.next();
+      if(/^CI\d{5,}\.md$/.test(f.getName()) && f.getLastUpdated().getTime() > since){
+        const md = f.getBlob().getDataAsString();
+        const head = md.match(/^#\s+(CI\d+)\s+\[([^\]]+)\]\s+(P\d)\s+—\s+(.*)$/m) || [];
+        const field = n => (md.match(new RegExp('^- ' + n + ': (.*)$','m')) || [])[1] || '';
+        events.push({ticket_id:f.getName().replace('.md',''),status:(head[2]||'open').trim(),
+          priority:head[3]||'',command:(head[4]||'').trim(),agent:field('Assigned'),
+          response:field('Response'),updated:f.getLastUpdated().getTime()});
+      } }
+    return out({ok:true,events:events.sort((a,b)=>a.updated-b.updated),server_time:Date.now()});
+  }
   if(p.action !== 'status' || !/^CI\d{5,}$/.test(p.id || '')) return out({ok:false,error:'bad status request'});
   const f = findTicket(p.id, p.folderId);
   if(!f) return out({ok:false,error:'ticket not found'});

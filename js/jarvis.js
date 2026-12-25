@@ -265,6 +265,27 @@ async function pollTicketStatuses(){
 (function ticketPolling(){
   const blocks=["05:00","09:30","12:30","22:30","23:30"];let last="";
   setTimeout(pollTicketStatuses,3000);
+  /* SSE-ish status-flip watcher while Cadlum open: 30s poll Worker /tickets/events,
+     flip -> notification + inject into active Grok session (or queue for next session). */
+  let lastEventAt=Number(localStorage.getItem("cadlumTicketEventAt")||0)||Date.now();
+  async function pollTicketEvents(){
+    const cfg=window.CADLUM_CONFIG||{}; if(!cfg.grokWorkerUrl)return;
+    try{const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tickets/events?since="+lastEventAt);
+      const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok)return;
+      for(const ev of d.events||[]){
+        lastEventAt=Math.max(lastEventAt,ev.updated||0);
+        let t=tickets.find(x=>x.id===ev.ticket_id);
+        if(t&&t.status===ev.status)continue;
+        if(!t){t={id:ev.ticket_id,command:ev.command,lane:detectLane(ev.command||""),agent:ev.agent||assignAgent(ev.command||""),priority:ev.priority||"P2",status:ev.status,gate:approvalGate(ev.command||""),source:"Brain watcher",created:nowPH(),createdMs:Date.now(),response:ev.response||"",history:[]};tickets.unshift(t);}
+        t.status=ev.status;if(ev.response)t.response=ev.response;if(ev.agent)t.agent=ev.agent;
+        t.history.push({status:ev.status,note:"Brain watcher status flip",time:nowPH()});saveTickets();notifyTicket(t,ev.response);
+        if(window.CadlumVoice&&CadlumVoice.notifyTicketUpdate)CadlumVoice.notifyTicketUpdate(t);
+      }
+      localStorage.setItem("cadlumTicketEventAt",String(lastEventAt));
+      if(openTab==="tickets")showTabRefresh("tickets");
+    }catch(e){}
+  }
+  setInterval(pollTicketEvents,30000); setTimeout(pollTicketEvents,6000);
   setInterval(()=>{const hm=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit"});
     if(blocks.includes(hm)&&last!==hm){last=hm;pollTicketStatuses();}},30000);
 })();

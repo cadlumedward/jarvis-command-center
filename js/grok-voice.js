@@ -498,6 +498,13 @@
     pendingText=text; liveWanted=true; converse=true;
     return startLive();
   }
-  window.CadlumVoice={mode,speak,toggleLive,toggleMic,sendText,stopLive,setState,resumeListening,fallbackListen,handleFunctionCall,_setSocketForTest:s=>{ws=s;}};
+  function notifyTicketUpdate(t){
+    const msg=`Ticket ${t.id} is now ${t.status}, assigned ${t.agent}${t.response?". "+t.response:""}`;
+    const box=$("#answer"); if(box){box.hidden=false;box.textContent=msg;}
+    if(ws&&ws.readyState===1)sendRealtimeText("Status update to tell Edward briefly, then keep listening: "+msg);
+    /* else notification queue in jarvis.js announces next session */
+    return msg;
+  }
+  window.CadlumVoice={notifyTicketUpdate,mode,speak,toggleLive,toggleMic,sendText,stopLive,setState,resumeListening,fallbackListen,handleFunctionCall,_setSocketForTest:s=>{ws=s;}};
   idle();
 })();

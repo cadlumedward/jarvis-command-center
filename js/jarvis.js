@@ -171,8 +171,11 @@ function ticketStage(t){const stages=AGENT_PIPELINES[t.agent]||AGENT_PIPELINES["
  return t.status==="blocked"?"Blocked":stages[{open:0,checking:1,responded:3,done:4}[t.status]??0];}
 function approvalGate(q){return /post|deploy|mark paid|payroll|role|delete|send|email|message|buy|pay |login|password/.test(q.toLowerCase())?"Edward approval required":"Read-only / prepare only";}
 function detectPriority(q){q=q.toLowerCase();if(/urgent|p0|money|delete|password|security|account safety|mark paid/.test(q))return"P0";if(/post|audit|payroll|blocker|bug|fix|login|today|flag/.test(q))return"P1";return"P2";}
+/* Explicit ticket command ONLY: "flag: …" / "ticket: …" / "task: …" (colon optional).
+   Normal conversation, questions, and words like assign/queue mid-sentence NEVER ticket. */
+function isExplicitTicket(text){return /^\s*(please\s+)?(flag|ticket|task)\s*[:\-]/i.test(String(text||""))||/^\s*(flag|ticket|task)\s+(this|that|it)\b/i.test(String(text||""));}
 function createTicket(command,source="command"){
-  const clean=String(command||"").replace(/^(flag|ticket|task)\s*:\s*/i,"").trim().slice(0,300);
+  const clean=String(command||"").replace(/^\s*(please\s+)?(flag|ticket|task)\s*[:\-]\s*/i,"").replace(/^\s*(flag|ticket|task)\s+(this|that|it)\s*[:\-]?\s*/i,"").trim().slice(0,300);
   const t={id:nextTicketCode(),command:clean,lane:detectLane(clean),agent:assignAgent(clean),priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${assignAgent(clean)}; pipeline ${(AGENT_PIPELINES[assignAgent(clean)]||[]).join(" → ")}`,time:nowPH()}]};
   t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();submitTicketToBrain(t);return t;
 }
@@ -403,7 +406,7 @@ $("#lockBtn").onclick = () => {
 function answer(raw){
   const heard = String(raw||"").trim();
   const q = heard.toLowerCase();
-  if(/^(flag|ticket|task)\b/.test(q)||q.includes("assign")||q.includes("queue")){const t=createTicket(heard,"flag/command");return{tab:"tickets",ticket:t,text:`Ticket ${t.id} created, ${t.priority}, assigned ${t.agent}. Status open. ${t.gate}.`};}
+  if(isExplicitTicket(heard)){const t=createTicket(heard,"flag/command");return{tab:"tickets",ticket:t,text:`Ticket ${t.id} created, ${t.priority}, assigned ${t.agent}. Status open. ${t.gate}.`};}
   if(q.includes("rem") && (q.includes("pay") || q.includes("salary")))
     return {tab:"staff", text:`REM pending $${S.lanes.rem.pendingPayUSD.toFixed(2)} — Mimipot $8.70, Maica $2.25. Approved-only $0.075/video. Mark Paid = Edward only.`};
   if(q.includes("funnel") || q.includes("sales") || q.includes("click"))
@@ -426,6 +429,8 @@ function answer(raw){
     return {tab:null, text:"Home."};
   if(/\b(hi|hello|hey|kumusta|kamusta|good morning|good afternoon|good evening)\b/.test(q))
     return {tab:null, text:"Hello Edward. Cadlum AI here — ask me about payroll, funnels, posting, staff, or blockers."};
+  if(/still using grok|using grok|are you grok|grok ba|voice.*grok/.test(q))
+    return {tab:null, text:"Yes Edward — voice conversation is still Grok, labeled Cadlum AI on screen. Normal talk stays conversation; only flag:, ticket:, or task: creates a ticket."};
   if(/who are you|your name|ano ka|sino ka/.test(q))
     return {tab:null, text:"I’m Cadlum AI, your command center for Edward and REM operations."};
   if(/thank|salamat/.test(q))
@@ -440,7 +445,7 @@ function answer(raw){
     return {tab:null, text:"Got it. What next?"};
   if(/^(no|hindi|wala)$/.test(q))
     return {tab:null, text:"Okay, I’ll stay here. Tap the mic when you’re ready."};
-  const t=createTicket(heard,"command"); return {tab:"tickets", ticket:t, text:`Ticket ${t.id} created for ${t.agent}, status open. ${t.gate}.`};
+  return {tab:null, text:`I heard “${heard.slice(0,90)}”. I can answer that conversationally — ask me about payroll, posting, staff, funnels, or blockers. Say “flag: …” only if you want a ticket created.`};
 }
 /* ---------- step trace (Kalmex-style reply visualization) ---------- */
 let traceLog = [];
@@ -449,7 +454,7 @@ if(!Array.isArray(traceLog)) traceLog = [];
 let traceSeq = 0;
 const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 function classify(q, a){
-  if(/task|assign|queue/.test(q)) return {intent:"Create ticket", source:"Brain ticket queue"};
+  if(isExplicitTicket(q)) return {intent:"Create ticket", source:"Brain ticket queue"};
   if(/rem.*(pay|salary)/.test(q)) return {intent:"REM payroll", source:"Sheets snapshot · Staff"};
   if(/funnel|sales|click/.test(q)) return {intent:"Funnels", source:"Funnels"};
   if(/pending|audit/.test(q)) return {intent:"Pending audit", source:"Sheets snapshot · Audit"};
@@ -532,10 +537,12 @@ function traceVoiceFail(detail){
 async function send(voice, inputKind){
   const q = $("#cmd").value.trim(); if(!q) return null;
   if(!voice && window.CadlumVoice && CadlumVoice.sendText){
+    const ticket = isExplicitTicket(q) ? createTicket(q,"flag/command") : null; /* ticket + Grok conversation together */
     const handled = await CadlumVoice.sendText(q).catch(()=>false);
     if(handled){
       const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"Cadlum AI",status:"ok"},
         {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"Cadlum AI Live",status:"ok"},
+        {label:"Ticket",detail:ticket?ticket.id+" → "+ticket.agent:"— conversation only",status:"ok"},
         {label:"Answer",detail:"voice",status:"run"}];
       renderTrace(steps);
       saveTrace({query:q.slice(0,120),input:"text",intent:"Cadlum AI Live",
@@ -570,8 +577,8 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   ["#heard","#answer"].forEach(sel=>{const el=$(sel);if(el)new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});});
   sync();
 })();
-window.Cadlum = {answer, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
-  createTicketFromVoice:(text)=>{if(/^(flag|ticket|task)\b/i.test(String(text||"").trim()))return createTicket(text,"voice");return null;},
+window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
+  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice");return null;},
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
   submitTicketToBrain,

@@ -9,6 +9,15 @@
   let audio=null, ws=null, micStream=null, actx=null, playAt=0, proc=null, srcNode=null;
   let meterRaf=0, meterAnalyser=null, fallbackRec=null, fallbackStream=null, pendingText="";
   let converse=false, recTimer=0, recRetries=0, recStopping=false, lastFallback=false, talkTimer=0, talkRaf=0;
+  /* Realtime guard state: one active response, deduped events, half-duplex echo gate. */
+  let activeResponseId=null, responseActive=false, speakingUntil=0, micGateUntil=0;
+  let lastAssistantText="", lastAssistantAt=0, pendingResponseText="", pendingFollowup=false;
+  const seenEvents=new Set(), seenCalls=new Set(), seenTranscripts=new Set(), recentAudioDeltas=new Map();
+  function remember(set,key,cap=300){ if(!key)return false; if(set.has(key))return true; set.add(key); if(set.size>cap)set.delete(set.values().next().value); return false; }
+  function normText(t){return String(t||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();}
+  function isEchoTranscript(t){ const n=normText(t), a=normText(lastAssistantText);
+    return !!n && !!a && Date.now()-lastAssistantAt<15000 && (a===n || a.includes(n) || n.includes(a)); }
+  function micGated(){ return responseActive || Date.now()<micGateUntil || (actx && playAt>actx.currentTime+0.05); }
 
   function setState(kind,label){
     document.body.dataset.voice = kind;
@@ -109,7 +118,7 @@
     try{
       /* Permission preflight only: release stream before recognition so Chrome SR owns the mic.
          Holding getUserMedia for the meter can starve/conflict with SpeechRecognition. */
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       stream.getTracks().forEach(t=>t.stop());
     }catch(e){
       converse=false;
@@ -210,9 +219,11 @@
     let sum=0;for(let i=0;i<n;i++)sum+=ch[i]*ch[i];
     setTalk(Math.min(1,Math.sqrt(sum/Math.max(1,n))*5));
     clearTimeout(talkTimer);talkTimer=setTimeout(()=>setTalk(0),180);
-    playAt=Math.max(playAt,actx.currentTime);src.start(playAt);playAt+=buf.duration;
+    playAt=Math.max(playAt,actx.currentTime);src.start(playAt);playAt+=buf.duration;speakingUntil=Date.now()+Math.max(0,(playAt-actx.currentTime)*1000);micGateUntil=speakingUntil+650;
   }
   function stopLive(){
+    if(ws&&ws.readyState===1&&responseActive){try{ws.send(JSON.stringify({type:"response.cancel"}));}catch(e){}}
+    responseActive=false;activeResponseId=null;micGateUntil=0;playAt=0;pendingResponseText="";pendingFollowup=false;
     if(ws){try{ws.close();}catch(e){}ws=null;}
     if(proc){try{proc.disconnect();}catch(e){}proc=null;}
     if(srcNode){try{srcNode.disconnect();}catch(e){}srcNode=null;}
@@ -221,6 +232,8 @@
   }
   function sendRealtimeText(text){
     if(!ws||ws.readyState!==1)return false;
+    if(responseActive){ pendingResponseText=text; return true; } /* never stack response.create */
+    responseActive=true;
     ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",
       content:[{type:"input_text",text}]}}));
     ws.send(JSON.stringify({type:"response.create"}));
@@ -244,55 +257,106 @@
           voice:cfg.grokVoiceId||"eve",
           instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. If Edward says flag/ticket/task, confirm ticket will be created for right agent. Never mark payroll paid or change data.",
+            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. Normal questions are conversation only: answer directly, never create or mention a ticket. Only when Edward explicitly starts with flag:, ticket:, or task: a ticket is created in background — acknowledge it naturally in one short sentence, then keep conversing and help with the task. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
             parameters:{type:"object",properties:{tab:{type:"string",
               enum:["overview","funnels","staff","channels","agents","trace","brain"]}},required:["tab"]}}],
           turn_detection:{type:"server_vad"}}}));
-        micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+        micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
         actx=actx||new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
         if(actx.state==="suspended")await actx.resume();
         startMeter(micStream);
         srcNode=actx.createMediaStreamSource(micStream);
         proc=actx.createScriptProcessor(4096,1,1);
         proc.onaudioprocess=e=>{
-          if(!ws||ws.readyState!==1)return;
+          if(!ws||ws.readyState!==1||micGated())return; /* half-duplex: speaker echo never re-enters VAD */
           const f=e.inputBuffer.getChannelData(0),pcm=new Int16Array(f.length);
           for(let i=0;i<f.length;i++)pcm[i]=Math.max(-1,Math.min(1,f[i]))*32767;
           ws.send(JSON.stringify({type:"input_audio_buffer.append",audio:b64(pcm.buffer)}));
         };
-        srcNode.connect(proc);proc.connect(actx.destination);
+        srcNode.connect(proc);
+        const mute=actx.createGain(); mute.gain.value=0; proc.connect(mute); mute.connect(actx.destination); /* NEVER route mic to speakers (echo loop) */
         setState("listening","Listening… talk to Cadlum AI");
         if(pendingText){const t=pendingText;pendingText="";sendRealtimeText(t);}
       };
       ws.onmessage=e=>{
         let m;try{m=JSON.parse(e.data);}catch(err){return;}
-        if(m.type==="input_audio_buffer.speech_started")setState("listening","Listening…");
-        else if(m.type==="input_audio_buffer.speech_stopped"||m.type==="response.created")
+        if(m.event_id && remember(seenEvents,m.event_id))return; /* exact duplicate event */
+        const rid=m.response_id||(m.response&&m.response.id)||"";
+        if(m.type==="response.created"){
+          if(responseActive && activeResponseId && rid && rid!==activeResponseId){
+            /* Overlapping second response = repeat source: cancel it, keep first. */
+            try{ws.send(JSON.stringify({type:"response.cancel",response_id:rid}));}catch(err){}
+            return;
+          }
+          responseActive=true; activeResponseId=rid||activeResponseId;
           setState("thinking","Cadlum AI thinking…");
+        }
+        else if(m.type==="input_audio_buffer.speech_started"){
+          if(!micGated())setState("listening","Listening…"); /* echo speech_started ignored while speaking */
+        }
+        else if(m.type==="input_audio_buffer.speech_stopped"){
+          if(!responseActive)setState("thinking","Cadlum AI thinking…");
+        }
         else if(m.type==="response.output_audio.delta"||m.type==="response.audio.delta"){
+          if(!m.delta)return;
+          if(activeResponseId && rid && rid!==activeResponseId)return; /* stale/overlap audio */
+          /* Alias dedupe: same chunk via both event names, or resent chunk. */
+          const key=(rid||"r")+"|"+(m.item_id||"")+"|"+(m.content_index??"")+"|"+m.delta.length+"|"+m.delta.slice(0,48)+"|"+m.delta.slice(-48);
+          const now=Date.now();
+          if(recentAudioDeltas.has(key)&&now-recentAudioDeltas.get(key)<4000)return;
+          recentAudioDeltas.set(key,now);
+          if(recentAudioDeltas.size>400)recentAudioDeltas.delete(recentAudioDeltas.keys().next().value);
+          responseActive=true; if(rid)activeResponseId=rid;
           setState("speaking","Cadlum AI speaking");playPCM16(m.delta);
         }
-        else if(m.type==="response.output_audio.done"||m.type==="response.audio.done")
-          setState("listening","Listening… talk to Cadlum AI");
+        else if(m.type==="response.output_audio.done"||m.type==="response.audio.done"){
+          /* Do NOT reopen mic yet: queued playback may still be sounding. response.done + tail gate handles it. */
+          micGateUntil=Math.max(micGateUntil,speakingUntil+650);
+        }
+        else if(m.type==="response.done"||m.type==="response.cancelled"||m.type==="response.failed"){
+          if(activeResponseId && rid && rid!==activeResponseId)return;
+          responseActive=false;activeResponseId=null;
+          micGateUntil=Math.max(micGateUntil,speakingUntil+650,Date.now()+350);
+          try{ws.send(JSON.stringify({type:"input_audio_buffer.clear"}));}catch(err){} /* drop any echo buffered */
+          const waitMs=Math.max(0,micGateUntil-Date.now());
+          setTimeout(()=>{ if(ws&&ws.readyState===1&&!responseActive){
+            setState("listening","Listening… talk to Cadlum AI");
+            if(pendingResponseText){const t=pendingResponseText;pendingResponseText="";sendRealtimeText(t);}
+            else if(pendingFollowup){pendingFollowup=false;responseActive=true;ws.send(JSON.stringify({type:"response.create"}));}
+          }},waitMs);
+        }
         else if(m.type==="response.output_audio_transcript.done"||m.type==="response.audio_transcript.done"){
-          const box=$("#answer");if(box&&m.transcript){box.hidden=false;box.textContent=m.transcript;}
+          if(m.transcript && !remember(seenTranscripts,(rid||"")+"|"+m.transcript)){
+            lastAssistantText=m.transcript;lastAssistantAt=Date.now();
+            const box=$("#answer");if(box){box.hidden=false;box.textContent=m.transcript;}
+          }
         }
         else if((m.type==="conversation.item.input_audio_transcription.delta"||m.type==="input_audio_transcription.delta")&&(m.delta||m.transcript)){
-          showHeard(m.transcript||m.delta); setState("listening","Hearing you…");
+          if(!micGated()){showHeard(m.transcript||m.delta);setState("listening","Hearing you…");}
         }
-        else if(m.type==="conversation.item.input_audio_transcription.completed"&&m.transcript){
-          showHeard(m.transcript); if(window.Cadlum&&Cadlum.createTicketFromVoice)Cadlum.createTicketFromVoice(m.transcript);
+        else if((m.type==="conversation.item.input_audio_transcription.completed"||m.type==="input_audio_transcription.completed")&&m.transcript){
+          if(remember(seenTranscripts,"in|"+(m.item_id||m.transcript)))return;
+          if(isEchoTranscript(m.transcript))return; /* own voice heard back: no ticket, no reply */
+          showHeard(m.transcript);
+          /* Ticket ONLY on explicit flag:/ticket:/task: — normal conversation never tickets. */
+          if(window.Cadlum&&Cadlum.createTicketFromVoice)Cadlum.createTicketFromVoice(m.transcript);
         }
         else if(m.type==="response.function_call_arguments.done"&&m.name==="open_tab"){
+          if(remember(seenCalls,m.call_id||m.arguments))return; /* one follow-up response only */
           try{const a=JSON.parse(m.arguments||"{}");if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab);}catch(err){}
           if(ws&&ws.readyState===1){
             ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",
               call_id:m.call_id,output:JSON.stringify({ok:true})}}));
-            ws.send(JSON.stringify({type:"response.create"}));
+            if(!responseActive){responseActive=true;ws.send(JSON.stringify({type:"response.create"}));}
+            else pendingFollowup=true; /* exactly one follow-up after response.done, never stacked */
           }
         }
-        else if(m.type==="error"){stopLive();fallbackListen("Cadlum AI error");}
+        else if(m.type==="error"){
+          const msg=String((m.error&&m.error.message)||m.message||"");
+          if(/already.*(active|in progress)|response.*exist/i.test(msg))return; /* benign overlap notice */
+          stopLive();fallbackListen("Cadlum AI error");
+        }
       };
       ws.onerror=()=>{if(ws){stopLive();fallbackListen("Cadlum AI error");}};
       ws.onclose=()=>{ws=null;stopMeter();if(document.body.dataset.voice!=="listening")idle();};

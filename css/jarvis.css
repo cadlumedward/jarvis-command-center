@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(1000px 600px at 50% -10%,#0b2a4a,#020812 60%);color:#dff3ff}
 a{color:#6fd8ff}button{background:#06283f;color:#bfeaff;border:1px solid #1b6f9e;border-radius:10px;padding:8px 14px;cursor:pointer}
 button.on{background:#0e5f8f;color:#fff}input{background:#04182b;border:1px solid #17597e;color:#dff3ff;border-radius:10px;padding:9px 12px}

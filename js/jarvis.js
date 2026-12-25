@@ -174,7 +174,21 @@ function detectPriority(q){q=q.toLowerCase();if(/urgent|p0|money|delete|password
 function createTicket(command,source="command"){
   const clean=String(command||"").replace(/^(flag|ticket|task)\s*:\s*/i,"").trim().slice(0,300);
   const t={id:nextTicketCode(),command:clean,lane:detectLane(clean),agent:assignAgent(clean),priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${assignAgent(clean)}; pipeline ${(AGENT_PIPELINES[assignAgent(clean)]||[]).join(" → ")}`,time:nowPH()}]};
-  tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();return t;
+  t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();submitTicketToBrain(t);return t;
+}
+async function submitTicketToBrain(t){
+  const cfg=window.CADLUM_CONFIG||{};
+  if(!cfg.grokWorkerUrl){t.brainSync="export fallback";saveTickets();return {ok:false,fallback:true};}
+  try{
+    const headers={"Content-Type":"application/json"};
+    const tok=localStorage.getItem("cadlumTicketToken"); if(tok)headers["X-Cadlum-Ticket-Token"]=tok;
+    const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tickets",
+      {method:"POST",headers,body:JSON.stringify({ticket:t})});
+    const d=await r.json().catch(()=>({}));
+    t.brainSync=r.ok?"synced Brain "+(d.fileId||""):"export fallback ("+(d.error||r.status)+")";
+    saveTickets(); if(openTab==="tickets")showTabRefresh("tickets");
+    return {ok:r.ok,...d};
+  }catch(e){t.brainSync="export fallback (network)";saveTickets();return {ok:false,fallback:true};}
 }
 function updateTicket(id,status,response){
   const t=tickets.find(x=>x.id===id);if(!t||!TICKET_STATUSES.includes(status))return null;
@@ -182,13 +196,13 @@ function updateTicket(id,status,response){
   t.history.push({status,note:t.response||"Status updated",time:nowPH()});saveTickets();
   if(openTab==="tickets")showTabRefresh("tickets");return t;
 }
-function ticketMarkdown(){return "# Cadlum AI Tickets — Brain Queue\n\nTicket codes: CI00001, CI00002, … sequential, never reused. Legacy CAD-… IDs migrate to CI codes (legacy ID kept below). Agents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward. Next local code: "+ticketCode(ticketSeq+1)+".\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n${t.legacyId?`- Legacy ID: ${t.legacyId}\n`:""}- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
+function ticketMarkdown(){return "# Cadlum AI Tickets — Brain Queue\n\nTicket codes: CI00001, CI00002, … sequential, never reused. Legacy CAD-… IDs migrate to CI codes (legacy ID kept below). Agents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward. Next local code: "+ticketCode(ticketSeq+1)+".\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n${t.legacyId?`- Legacy ID: ${t.legacyId}\n`:""}- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH · Brain sync: ${t.brainSync||"pending"}\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
 function ticketHTML(t){
   return `<details class="ticket reveal" ${t.status==="open"?"open":""}><summary><b>${esc(t.id)}</b> <span class="chip status-${esc(t.status)}">${esc(t.status)}</span> <span class="chip">${esc(t.priority)}</span> ${esc(t.command)}<br><span class="muted">${esc(t.lane)} · ${esc(t.agent)} · Stage: ${esc(ticketStage(t))} · ${esc(t.created)} PH · ${esc(t.gate)}</span></summary>
-  <p class="muted">${t.legacyId?`Legacy ${esc(t.legacyId)} · `:""}Source: ${esc(t.source)} · Response: ${esc(t.response||"Waiting for assigned agent to check at next block.")}</p>
+  <p class="muted">${t.legacyId?`Legacy ${esc(t.legacyId)} · `:""}Brain: ${esc(t.brainSync||"pending")} · Source: ${esc(t.source)} · Response: ${esc(t.response||"Waiting for assigned agent to check at next block.")}</p>
   <div class="ticketActions"><label>Status <select id="status-${esc(t.id)}">${TICKET_STATUSES.map(x=>`<option ${x===t.status?"selected":""}>${x}</option>`).join("")}</select></label>
   <input id="response-${esc(t.id)}" placeholder="Agent response / blocker" value="${esc(t.response)}">
-  <button type="button" onclick="Cadlum.saveTicket('${esc(t.id)}')">Save response</button></div>
+  <button type="button" onclick="Cadlum.saveTicket('${esc(t.id)}')">Save response</button> <button type="button" onclick="Cadlum.retryTicket('${esc(t.id)}')">Sync Brain</button></div>
   <p class="muted">${t.history.map(h=>`${esc(h.time)} · ${esc(h.status)} · ${esc(h.note)}`).join("<br>")}</p></details>`;
 }
 const VIEWS = {
@@ -559,6 +573,8 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
 window.Cadlum = {answer, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
   createTicketFromVoice:(text)=>{if(/^(flag|ticket|task)\b/i.test(String(text||"").trim()))return createTicket(text,"voice");return null;},
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
+  retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
+  submitTicketToBrain,
   saveTicket:(id)=>updateTicket(id,$("#status-"+CSS.escape(id)).value,$("#response-"+CSS.escape(id)).value),
   exportTickets:()=>{const b=new Blob([ticketMarkdown()],{type:"text/markdown"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="cadlum-tickets-brain-queue.md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);},
   copyTickets:async()=>{try{await navigator.clipboard.writeText(ticketMarkdown());}catch(e){}},

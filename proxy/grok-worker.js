@@ -1,5 +1,5 @@
 // Cadlum AI Worker — voice proxy + ticket-to-Brain writer. Secrets only in Worker, never repo/browser.
-// Routes: GET /health · POST /tts · POST /realtime/token · POST /tickets {ticket}
+// Routes: GET /health · POST /tts · POST /realtime/token · POST /tickets {ticket} · GET /tickets/CIxxxxx
 // Secrets: XAI_API_KEY · BRAIN_TICKET_WEBHOOK (Apps Script web-app URL) · BRAIN_TICKET_TOKEN (shared token)
 // Vars: ALLOWED_ORIGIN · BRAIN_TICKETS_FOLDER_ID (default Brain 00) · TICKET_WRITE_TOKEN (optional, recommended)
 // Live route (2026-12-26): POST /tickets -> this Worker -> Apps Script cadlum-ticket-writer
@@ -27,7 +27,7 @@ export default {
     const driveConfigured = Boolean(env.BRAIN_TICKET_WEBHOOK);
     if (url.pathname==="/health")
       return json({ok:true,grokConfigured:Boolean(env.XAI_API_KEY),driveConfigured,
-        ticketsEndpoint:"POST /tickets",brainFolder:env.BRAIN_TICKETS_FOLDER_ID||BRAIN00});
+        ticketsEndpoint:"POST /tickets · GET /tickets/CIxxxxx",brainFolder:env.BRAIN_TICKETS_FOLDER_ID||BRAIN00});
     if (url.pathname==="/tickets" && req.method==="POST") {
       if (origin && origin!==allowed) return json({error:"origin not allowed"},403);
       if (env.TICKET_WRITE_TOKEN &&
@@ -48,6 +48,23 @@ export default {
         if(!r.ok||d.ok===false) return json({error:"Brain webhook write failed",status:r.status,detail:String(d.error||"").slice(0,200)},502);
         return json({ok:true,id:t.id,fileId:d.fileId||d.id||"",name:d.name||(t.id+".md"),duplicate:Boolean(d.duplicate)});
       }catch(e){ return json({error:"ticket write failed",detail:String(e.message||e).slice(0,200)},502); }
+    }
+    const ticketMatch=url.pathname.match(/^\/tickets\/(CI\d{5,})$/i);
+    if (ticketMatch && req.method==="GET") {
+      if (origin && origin!==allowed) return json({error:"origin not allowed"},403);
+      if (!driveConfigured) return json({error:"Brain ticket webhook not configured"},503);
+      const id=ticketMatch[1].toUpperCase();
+      try{
+        const u=new URL(env.BRAIN_TICKET_WEBHOOK);
+        u.searchParams.set("action","status");u.searchParams.set("id",id);
+        u.searchParams.set("token",env.BRAIN_TICKET_TOKEN||"");
+        u.searchParams.set("folderId",env.BRAIN_TICKETS_FOLDER_ID||BRAIN00);
+        const r=await fetch(u.toString(),{method:"GET",redirect:"follow"});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.ok===false) return json({ok:false,ticket_id:id,error:String(d.error||"Brain ticket read failed — Apps Script doGet deployment update may be needed").slice(0,240),status:r.status},502);
+        return json({ok:true,ticket_id:id,status:d.status||"open",command:d.command||"",
+          agent:d.agent||d.assigned_agent||"",priority:d.priority||"",response:d.response||"",source:"Brain"});
+      }catch(e){ return json({ok:false,ticket_id:id,error:"ticket read failed",detail:String(e.message||e).slice(0,200)},502); }
     }
     if (!env.XAI_API_KEY) return json({error:"XAI_API_KEY secret not set on Worker"},503);
     const auth={Authorization:`Bearer ${env.XAI_API_KEY}`,"Content-Type":"application/json"};

@@ -209,6 +209,65 @@ async function submitTicketToBrain(t){
     return {ok:r.ok,...d};
   }catch(e){t.brainSync="export fallback (network)";saveTickets();return {ok:false,fallback:true};}
 }
+const TICKET_STATUS_LABEL={open:"open",checking:"in progress",responded:"responded",done:"resolved",blocked:"blocked"};
+/* Actual callable tool backend for Grok realtime get_ticket_status. Brain first, local fallback. */
+async function getTicketStatusTool(args={}){
+  const id=String(args.ticket_id||args.id||"").toUpperCase().match(/CI\d{5,}/)?.[0]||"";
+  if(!id)return {ok:false,error:"ticket_id must be CI00001 format"};
+  const cfg=window.CADLUM_CONFIG||{};let brain=null;
+  if(cfg.grokWorkerUrl){try{const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tickets/"+id);
+    const d=await r.json().catch(()=>({})); if(r.ok&&d.ok)brain=d;}catch(e){}}
+  const local=tickets.find(t=>t.id===id)||null;
+  const src=brain||local;
+  if(!src)return {ok:false,ticket_id:id,error:"ticket not found in Brain or this browser"};
+  const status=String(src.status||"open").toLowerCase();
+  return {ok:true,ticket_id:id,status,status_label:TICKET_STATUS_LABEL[status]||status,
+    command:src.command||"",assigned_agent:src.agent||src.assigned_agent||"",priority:src.priority||"",
+    response:src.response||"",source:brain?"Brain":"local",
+    message:`Ticket ${id} is ${TICKET_STATUS_LABEL[status]||status}${src.agent||src.assigned_agent?`, assigned ${src.agent||src.assigned_agent}`:""}.`};
+}
+let ticketNotifications=[];try{ticketNotifications=JSON.parse(localStorage.getItem("cadlumTicketNotifications")||"[]")}catch(e){}
+function saveTicketNotifications(){try{localStorage.setItem("cadlumTicketNotifications",JSON.stringify(ticketNotifications.slice(0,30)))}catch(e){}}
+function notifyTicket(t,note){ticketNotifications.unshift({id:t.id,status:t.status,agent:t.agent,note:note||t.response||"",time:nowPH(),seen:false});saveTicketNotifications();}
+const STATUS_ALIASES={open:"open",checking:"checking","in progress":"checking",in_progress:"checking",responded:"responded",done:"done",resolved:"done",closed:"done",blocked:"blocked",blocker:"blocked"};
+/* Actual callable tool: update_ticket_status. Agents/Edward report finished/blocker; Brain updated, blocker routed to assigned agent. */
+async function updateTicketTool(args={}){
+  const id=String(args.ticket_id||args.id||"").toUpperCase().match(/CI\d{5,}/)?.[0]||"";
+  const status=STATUS_ALIASES[String(args.status||"").toLowerCase().trim()];
+  if(!id||!status)return {ok:false,error:"ticket_id CIxxxxx and valid status required"};
+  let t=tickets.find(x=>x.id===id);
+  if(!t){const cur=await getTicketStatusTool({ticket_id:id});
+    t={id,command:cur.command||args.command||"(Brain ticket)",lane:args.lane||detectLane(cur.command||""),agent:args.agent||cur.assigned_agent||assignAgent(cur.command||""),priority:cur.priority||"P2",status:"open",gate:approvalGate(cur.command||""),source:"Brain",created:nowPH(),createdMs:Date.now(),response:"",history:[]};
+    tickets.unshift(t);}
+  const prev=t.status; t.status=status;
+  if(args.agent&&AGENT_PIPELINES[args.agent])t.agent=args.agent;
+  const note=String(args.blocker||args.response||args.note||"").slice(0,1000);
+  if(note)t.response=(status==="blocked"?"BLOCKER for "+t.agent+": ":"")+note;
+  t.history.push({status,note:(status==="blocked"?"Blocker routed to assigned agent "+t.agent+": ":"")+ (note||"Status updated"),time:nowPH()});
+  saveTickets(); notifyTicket(t,note);
+  const brain=await submitTicketToBrain(t).catch(()=>({ok:false}));
+  if(openTab==="tickets")showTabRefresh("tickets");
+  return {ok:!!brain.ok,ticket_id:id,previous_status:prev,status,status_label:TICKET_STATUS_LABEL[status],assigned_agent:t.agent,
+    blocker:status==="blocked"?note:"",brain_sync:t.brainSync,
+    message:status==="blocked"?`Ticket ${id} blocked. Blocker passed to ${t.agent}.`:`Ticket ${id} updated to ${TICKET_STATUS_LABEL[status]}. Edward notified.`};
+}
+/* Poll Brain statuses at check blocks 05:00/09:30/12:30/22:30/23:30 PH + on load; notify Edward on change. */
+async function pollTicketStatuses(){
+  for(const t of tickets.filter(x=>x.status!=="done").slice(0,20)){
+    const cur=await getTicketStatusTool({ticket_id:t.id}).catch(()=>null);
+    if(cur&&cur.ok&&cur.source==="Brain"&&cur.status!==t.status){
+      t.status=cur.status;if(cur.response)t.response=cur.response;
+      t.history.push({status:cur.status,note:"Brain status poll",time:nowPH()});notifyTicket(t,cur.response);saveTickets();
+    }
+  }
+  if(openTab==="tickets")showTabRefresh("tickets");
+}
+(function ticketPolling(){
+  const blocks=["05:00","09:30","12:30","22:30","23:30"];let last="";
+  setTimeout(pollTicketStatuses,3000);
+  setInterval(()=>{const hm=new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Manila",hour:"2-digit",minute:"2-digit"});
+    if(blocks.includes(hm)&&last!==hm){last=hm;pollTicketStatuses();}},30000);
+})();
 function updateTicket(id,status,response){
   const t=tickets.find(x=>x.id===id);if(!t||!TICKET_STATUSES.includes(status))return null;
   t.status=status;if(response!==undefined)t.response=String(response).slice(0,1000);
@@ -594,7 +653,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   sync();
 })();
 window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
-  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool,
+  createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, updateTicketTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},
   submitTicketToBrain,

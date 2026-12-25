@@ -311,6 +311,16 @@
     try{
       const a=JSON.parse(m.arguments||"{}");
       if(m.name==="open_tab"){ if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab); output={ok:true,tab:a.tab}; }
+      else if(m.name==="get_ticket_status"){
+        if(!window.Cadlum||!Cadlum.getTicketStatusTool)throw new Error("ticket status tool unavailable");
+        output=await Cadlum.getTicketStatusTool(a);
+        const box=$("#answer"); if(box&&output.message){box.hidden=false;box.textContent=output.message;}
+      }
+      else if(m.name==="update_ticket_status"){
+        if(!window.Cadlum||!Cadlum.updateTicketTool)throw new Error("ticket update tool unavailable");
+        output=await Cadlum.updateTicketTool(a);
+        const box=$("#answer"); if(box&&output.message){box.hidden=false;box.textContent=output.message;}
+      }
       else if(m.name==="create_ticket"){
         if(!window.Cadlum||!Cadlum.createTicketTool)throw new Error("ticket tool unavailable");
         output=await Cadlum.createTicketTool(a); /* creates CI ticket + Brain sync, returns real ID */
@@ -346,7 +356,7 @@
           voice:cfg.grokVoiceId||"eve",
           instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
+            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. When Edward asks status/progress of a CI ticket, you MUST call get_ticket_status with its ticket_id and voice back the returned status; never guess status. When Edward or an agent reports a ticket finished, resolved, in progress, or blocked (with blocker), you MUST call update_ticket_status; blockers route to assigned agent and Edward is notified. At session start, if ticket update notifications are provided, briefly tell Edward finished/blocked updates first. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind Cadlum AI label. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
             parameters:{type:"object",properties:{tab:{type:"string",
               enum:["overview","funnels","staff","channels","agents","tickets","trace","brain"]}},required:["tab"]}},
@@ -357,7 +367,19 @@
               agent:{type:"string",enum:["REM","Director Muse","KuyzMacz","Director","Claude"],description:"Assigned AI agent if clear; omit to auto-route"},
               priority:{type:"string",enum:["P0","P1","P2"]},
               lane:{type:"string",enum:["REM","Edward","Staff","Channels","Cadlum AI","Operations"]}},
-             required:["command"]}}],
+             required:["command"]}},
+           {type:"function",name:"get_ticket_status",
+            description:"Get real status of a Cadlum CI ticket from Brain (open, in progress/checking, responded, resolved/done, blocked). Call when Edward asks ticket status or progress.",
+            parameters:{type:"object",properties:{ticket_id:{type:"string",description:"Ticket code like CI00003"}},required:["ticket_id"]}},
+           {type:"function",name:"update_ticket_status",
+            description:"Update a Cadlum CI ticket status in Brain and notify Edward. Call when ticket is finished/resolved, in progress, responded, or blocked; include blocker text when blocked so it routes to assigned agent.",
+            parameters:{type:"object",properties:{
+              ticket_id:{type:"string",description:"Ticket code like CI00003"},
+              status:{type:"string",enum:["open","in progress","responded","resolved","blocked"]},
+              response:{type:"string",description:"Result or update note"},
+              blocker:{type:"string",description:"Blocker detail when blocked"},
+              agent:{type:"string",enum:["REM","Director Muse","KuyzMacz","Director","Claude"]}},
+             required:["ticket_id","status"]}}],
           tool_choice:"auto",
           turn_detection:{type:"server_vad"}}}));
         connecting=false; reconnectDelay=800; tokenFails=0;
@@ -365,7 +387,10 @@
           liveWanted=false; converse=false; teardownSocket();
           setState("setup","Allow microphone in site settings"); return; }
         setState("listening","Listening… talk to Cadlum AI · tap mic to stop");
-        if(pendingText){const t=pendingText;pendingText="";sendRealtimeText(t);}
+        const notes=(window.Cadlum&&Cadlum.ticketNotifications?Cadlum.ticketNotifications():[]).filter(n=>!n.seen).slice(0,5);
+        if(notes.length){notes.forEach(n=>n.seen=true);try{localStorage.setItem("cadlumTicketNotifications",JSON.stringify(Cadlum.ticketNotifications()));}catch(e){}
+          sendRealtimeText("Ticket updates for Edward: "+notes.map(n=>`${n.id} ${n.status}, ${n.agent}${n.note?", "+n.note:""}`).join("; ")+". Briefly tell Edward these finished/blocked updates, then listen.");}
+        else if(pendingText){const t=pendingText;pendingText="";sendRealtimeText(t);}
       };
       ws.onmessage=e=>{
         let m;try{m=JSON.parse(e.data);}catch(err){return;}

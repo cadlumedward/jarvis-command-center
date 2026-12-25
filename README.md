@@ -1,0 +1,18 @@
+# J.A.R.V.I.S. Command Center (Private)
+
+Separate read-only command layer over Edward/REM owner+staff dashboards, Brain, metrics.
+**Does not modify owner/staff dashboard code. No secrets/staff emails/raw payroll in repo.**
+
+## Run locally
+`python3 -m http.server 8080` → http://localhost:8080 (Enter = local preview placeholder gate)
+
+## Private deploy (choose one)
+- **Cloudflare Pages + Cloudflare Access** (recommended): private repo → Pages, Access policy owner email only.
+- **Vercel + Auth**: import private repo, enable deployment protection / SSO.
+- GitHub Pages: private Pages needs paid plan + still no per-user auth for data — do NOT publish data publicly.
+
+## Live data
+Static seed in `data/snapshot.js` (Dec 25 verified aggregates). Live via serverless proxy — see `docs/CONNECTORS.md`, `proxy/worker.example.js`. Proxy holds secrets server-side, returns aggregates only, owner-auth required.
+
+## Muse accounts
+No direct Muse API. Integration = shared records: Brain `00/HANDOFF.md` §6, Central Metrics `05_Credit_Handoff_Log`, Muse connection sync. Each Muse writes status/blockers there; Jarvis reads via proxy/Drive.

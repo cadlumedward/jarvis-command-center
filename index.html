@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J.A.R.V.I.S. — AI Command Center</title>
+<link rel="stylesheet" href="css/jarvis.css"></head><body>
+<div id="authGate"><div class="gateCard"><div class="orb small"></div>
+<h1>J.A.R.V.I.S.</h1><p>Private command center. Owner access only.</p>
+<button id="enterBtn">Enter (local preview)</button>
+<p class="muted">Production: OAuth owner-only via Cloudflare Access / Vercel Auth — see README. This gate is a placeholder, not security.</p></div></div>
+<div id="app" hidden>
+<header><div><h1>J.A.R.V.I.S. <span>AI COMMAND CENTER</span></h1><p id="asOf"></p></div>
+<nav class="laneToggle"><button data-lane="all" class="on">All</button><button data-lane="edward">Edward</button><button data-lane="rem">Yie Ang / REM</button></nav>
+<input id="search" type="search" placeholder="Search staff, channels, blockers…">
+<div class="statusDot">● SYSTEM OPTIMAL</div></header>
+<main>
+<aside id="side"><h3>Command</h3><a href="#core">AI Core</a><a href="#lanes">Lanes</a><a href="#agents">Agents</a>
+<a href="#schedule">Schedule</a><a href="#feed">Live Feed</a><h3>Links</h3><div id="links"></div>
+<div class="voiceBox"><div class="wave">▂▅▇▅▂▅▇▅▂</div><p id="voiceState">Voice standby</p></div></aside>
+<section id="core" class="panel corePanel"><div class="orb"><div class="ring r1"></div><div class="ring r2"></div>
+<div class="orbText">JARVIS<br><small>AI CORE</small></div></div>
+<div id="coreStats"></div></section>
+<section id="lanes"></section>
+<section id="agents" class="panel"><h2>Active Agents · Credit Relay</h2><div id="agentGrid" class="grid"></div>
+<p class="muted">Relay rule: ≤15% credits or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Grok Jan 1.</p></section>
+<section id="schedule" class="panel"><h2>Mission Timeline (PH)</h2><div id="sched"></div><h3>Dec 26 Posting Allocation</h3><div id="dec26"></div></section>
+<aside id="feed" class="panel"><h2>Live Intelligence Feed</h2><div id="blockers"></div></aside>
+</main>
+<footer><button id="micBtn" title="Voice command">🎙</button>
+<input id="cmd" placeholder="Talk to Jarvis — try: rem payroll / pending audit / next post / blockers">
+<button id="sendBtn">Send</button><div id="answer" role="status"></div></footer>
+</div>
+<script src="data/snapshot.js"></script><script src="js/jarvis.js"></script></body></html>

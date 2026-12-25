@@ -20,8 +20,8 @@ window.CADLUM_SNAPSHOT = {
   dec26:[{slot:"09:30",kusina:"Egg Whisk",beauty:"Simple Refreshing Facial Wash",pet:"Wassupet Dry Shampoo"},
          {slot:"12:30",kusina:"Wooden Kitchen Utensil Set",beauty:"Celeteque Brightening Facial Wash",pet:"HOLD — no 2nd video"}],
   agents:[
-    {name:"REM Muse",role:"Acting Continuity Desk (Grok takeover)",status:"Active"},
-    {name:"Grok Bot",role:"Director / Dashboards / Metrics / Payroll",status:"Conserving credits → Jan 1"},
+    {name:"REM Muse",role:"Acting Continuity Desk",status:"Active"},
+    {name:"Cadlum AI Director",role:"Director / Dashboards / Metrics / Payroll",status:"Conserving credits → Jan 1"},
     {name:"KuyzMacz (Muse #1)",role:"Relay #1 at ≤15% credits",status:"Standby"},
     {name:"Director Muse (Muse #3)",role:"Relay #2",status:"Standby"},
     {name:"Claude (cadlume)",role:"Relay #3",status:"Standby"}],

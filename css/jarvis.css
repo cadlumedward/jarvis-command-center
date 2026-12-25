@@ -226,3 +226,6 @@ body[data-voice="thinking"] .corePulse{animation-duration:1.4s}
  #voiceDock{height:86px}#micBtn{width:70px;height:70px}
  #textToggle{right:-30px}
 }
+
+#heard{max-width:620px;text-align:center;color:#dff6ff;font-size:13px;font-style:italic;opacity:.92}
+#heard[hidden]{display:none!important}

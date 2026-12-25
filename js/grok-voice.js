@@ -8,18 +8,23 @@
   const state = $("#voiceState"), mic = $("#micBtn"), foot = $("#footState");
   let audio=null, ws=null, micStream=null, actx=null, playAt=0, proc=null, srcNode=null;
   let meterRaf=0, meterAnalyser=null, fallbackRec=null, fallbackStream=null, pendingText="";
+  let converse=false, recTimer=0, recRetries=0, recStopping=false, lastFallback=false;
 
   function setState(kind,label){
     document.body.dataset.voice = kind;
     if(mic){
       mic.className = kind;
       mic.setAttribute("aria-pressed", String(["connecting","listening","thinking","speaking"].includes(kind)));
-      mic.title = kind==="idle" ? "Talk to Grok" : "Stop Grok";
+      mic.title = kind==="idle" ? "Talk to Cadlum AI" : "Stop Cadlum AI";
     }
     if(state) state.textContent = label;
-    if(foot) foot.textContent = kind==="setup" ? "GROK SETUP" : kind==="idle" ? "GROK LIVE" : kind.toUpperCase();
+    if(foot) foot.textContent = kind==="setup" ? "SETUP NEEDED" : kind==="idle" ? "ONLINE" : kind.toUpperCase();
   }
-  function idle(){ setState("idle", cfg.grokWorkerUrl ? "Tap to talk to Grok" : "Tap mic · Grok setup needed"); }
+  function showHeard(text){
+    const box=$("#heard"); if(!box) return;
+    box.hidden=!text; box.textContent=text ? "“"+text+"”" : "";
+  }
+  function idle(){ setState("idle","Tap to talk to Cadlum AI"); }
 
   /* mic level -> waveform bars (transform only, throttled) */
   function startMeter(stream){
@@ -48,18 +53,19 @@
     document.documentElement.style.setProperty("--level","0");
   }
 
-  function browserSpeak(text){
-    if(!window.speechSynthesis) return;
+  function browserSpeak(text,onDone){
+    if(!window.speechSynthesis){ if(onDone)onDone(); else idle(); return; }
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);
-    u.onstart=()=>setState("speaking","Speaking · fallback");
-    u.onend=idle; u.onerror=idle;
+    const done=()=>{ if(onDone)onDone(); else idle(); };
+    u.onstart=()=>setState("speaking","Cadlum AI speaking");
+    u.onend=done; u.onerror=done;
     speechSynthesis.speak(u);
   }
-  async function speak(text){
-    if(!cfg.grokWorkerUrl) return browserSpeak(text);
+  async function speak(text,onDone){
+    if(!cfg.grokWorkerUrl) return browserSpeak(text,onDone);
     try{
-      setState("thinking","Grok thinking…");
+      setState("thinking","Cadlum AI thinking…");
       const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tts",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({text:text.slice(0,2000),voice_id:cfg.grokVoiceId||"eve",language:"en"})});
@@ -67,45 +73,111 @@
       const url=URL.createObjectURL(await r.blob());
       if(audio){audio.pause();URL.revokeObjectURL(audio.src);}
       audio=new Audio(url);
-      audio.onplay=()=>setState("speaking","Grok speaking");
-      audio.onended=()=>{URL.revokeObjectURL(url);idle();};
+      audio.onplay=()=>setState("speaking","Cadlum AI speaking");
+      audio.onended=()=>{URL.revokeObjectURL(url);if(onDone)onDone();else idle();};
       await audio.play();
-    }catch(e){ browserSpeak(text); }
+    }catch(e){ browserSpeak(text,onDone); }
   }
 
-  /* Browser fallback: only when Grok setup/error. Mic still acknowledged + metered. */
-  async function fallbackListen(reason){
+  /* Browser fallback: Grok Worker unset/error. Continuous recognition, interim transcript shown,
+     interim text is used if Chrome ends before a final result (old bug: discarded -> canned reply). */
+  async function fallbackListen(reason,resume){
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){ setState("setup", reason+" · use Chrome"); return; }
-    setState("listening","Listening…");
+    lastFallback=true; converse=true;
+    if(!SR){ converse=false; setState("setup","Speech recognition needs Chrome/Edge"); return; }
+    if(!resume){ recRetries=0; showHeard(""); }
+    setState("connecting","Opening microphone…");
     try{
-      fallbackStream=await navigator.mediaDevices.getUserMedia({audio:true});
-      startMeter(fallbackStream);
-    }catch(e){ setState("setup","Allow microphone"); return; }
-    const r=new SR(); fallbackRec=r; r.lang="en-PH"; r.interimResults=true;
-    let finalText="";
+      /* Permission preflight only: release stream before recognition so Chrome SR owns the mic.
+         Holding getUserMedia for the meter can starve/conflict with SpeechRecognition. */
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      stream.getTracks().forEach(t=>t.stop());
+    }catch(e){
+      converse=false;
+      setState("setup", e && e.name==="NotFoundError" ? "No microphone found" : "Allow microphone in site settings");
+      return;
+    }
+    const r=new SR(); fallbackRec=r; recStopping=false;
+    r.lang = recRetries>1 ? "en-US" : "en-PH";
+    r.continuous=true; r.interimResults=true; r.maxAlternatives=1;
+    let finalText="", interimText="", answered=false;
+    const heardText=()=> (finalText+" "+interimText).replace(/\s+/g," ").trim();
+    const armSilence=ms=>{
+      clearTimeout(recTimer);
+      recTimer=setTimeout(()=>{ if(fallbackRec===r && !answered){ recStopping=true; try{r.stop();}catch(e){} } },ms);
+    };
+    const finish=()=>{
+      const text=heardText();
+      if(answered) return; answered=true;
+      cleanupFallback();
+      if(text && window.Cadlum){
+        showHeard(text); setState("thinking","Cadlum AI thinking…");
+        const cmd=$("#cmd"); if(cmd) cmd.value=text;
+        Cadlum.runTrace(text,"voice",true);
+      }else if(converse && recRetries<2){
+        recRetries++; setState("listening","Listening… speak now");
+        setTimeout(()=>{ if(converse) fallbackListen(reason,true); },350);
+      }else{
+        converse=false; showHeard("");
+        setState("setup","No speech heard · tap mic and speak");
+      }
+    };
+    r.onstart=()=>{ setState("listening","Listening… talk to Cadlum AI"); armSilence(8000); };
+    r.onaudiostart=()=>setState("listening","Listening… talk to Cadlum AI");
+    r.onspeechstart=()=>{ setState("listening","Hearing you…"); armSilence(6000); };
     r.onresult=e=>{
-      let interim="";
-      for(const res of e.results){ if(res.isFinal) finalText+=res[0].transcript; else interim+=res[0].transcript; }
-      setState("listening","Listening… "+(finalText||interim).slice(0,42));
+      interimText="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const res=e.results[i], txt=res[0] && res[0].transcript || "";
+        if(res.isFinal) finalText=(finalText+" "+txt).trim(); else interimText+=txt;
+      }
+      const text=heardText();
+      if(text){ showHeard(text); setState("listening","Hearing: "+text.slice(0,48)); }
+      armSilence(finalText ? 1400 : 3500);
     };
     r.onerror=e=>{
+      const err=e.error||"mic error";
+      if(err==="aborted" && recStopping) return; /* onend finishes with heard text */
+      if(err==="no-speech"){ finish(); return; }
       cleanupFallback();
-      if(e.error!=="aborted" && window.Cadlum) Cadlum.traceFail(e.error||"mic error");
-      setState("setup","Mic error · tap again");
+      if(err==="language-not-supported" && recRetries<3){
+        recRetries=2; setTimeout(()=>{ if(converse) fallbackListen(reason,true); },250); return;
+      }
+      converse=false;
+      if(window.Cadlum) Cadlum.traceFail(err);
+      setState("setup",
+        err==="not-allowed"||err==="service-not-allowed" ? "Allow microphone in site settings" :
+        err==="audio-capture" ? "No microphone found" :
+        err==="network" ? "Speech service network error · tap again" :
+        "Mic error ("+err+") · tap again");
     };
     r.onend=()=>{
+      if(answered) return;
+      if(heardText() || recStopping){ finish(); return; }
+      /* Chrome often ends continuous sessions early: restart while conversation is active. */
       cleanupFallback();
-      if(finalText.trim() && window.Cadlum){
-        setState("thinking","Thinking…");
-        const cmd=$("#cmd"); if(cmd) cmd.value=finalText.trim();
-        Cadlum.runTrace(finalText.trim(),"voice",true);
-      } else if(document.body.dataset.voice==="listening") idle();
+      if(converse && recRetries<2){
+        recRetries++; setTimeout(()=>{ if(converse) fallbackListen(reason,true); },350);
+      }else if(converse){
+        converse=false; setState("setup","No speech heard · tap mic and speak");
+      }else idle();
     };
-    try{r.start();}catch(e){cleanupFallback();idle();}
+    try{ r.start(); }
+    catch(e){
+      cleanupFallback();
+      if(converse && recRetries<2){ recRetries++; setTimeout(()=>fallbackListen(reason,true),400); }
+      else { converse=false; setState("setup","Mic busy · tap again"); }
+    }
+  }
+  function resumeListening(){
+    if(!converse){ idle(); return; }
+    if(lastFallback && !cfg.grokWorkerUrl){
+      setState("listening","Listening… talk to Cadlum AI");
+      setTimeout(()=>{ if(converse) fallbackListen("resume",true); },450);
+    }else idle();
   }
   function cleanupFallback(){
-    fallbackRec=null; stopMeter();
+    fallbackRec=null; clearTimeout(recTimer); stopMeter();
     if(fallbackStream){fallbackStream.getTracks().forEach(t=>t.stop());fallbackStream=null;}
   }
 
@@ -130,13 +202,13 @@
     ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",
       content:[{type:"input_text",text}]}}));
     ws.send(JSON.stringify({type:"response.create"}));
-    setState("thinking","Grok thinking…");
+    setState("thinking","Cadlum AI thinking…");
     return true;
   }
   async function toggleLive(){
     if(ws){stopLive();return true;}
-    if(!cfg.grokWorkerUrl){ setState("setup","Grok setup needed"); return false; }
-    setState("connecting","Connecting to Grok…");
+    if(!cfg.grokWorkerUrl){ setState("setup","Cadlum AI setup needed"); return false; }
+    setState("connecting","Connecting to Cadlum AI…");
     try{
       const tr=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/realtime/token",{method:"POST"});
       if(!tr.ok)throw new Error("token "+tr.status);
@@ -148,7 +220,7 @@
         const S=window.CADLUM_SNAPSHOT||{};
         ws.send(JSON.stringify({type:"session.update",session:{
           voice:cfg.grokVoiceId||"eve",
-          instructions:"You are Grok, the voice of Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
+          instructions:"You are Cadlum AI, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
             JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
             " Use open_tab for payroll/funnels/staff/channels/agents/trace/brain/overview. Never mark payroll paid or change data.",
           tools:[{type:"function",name:"open_tab",description:"Open a Cadlum AI tab",
@@ -168,24 +240,27 @@
           ws.send(JSON.stringify({type:"input_audio_buffer.append",audio:b64(pcm.buffer)}));
         };
         srcNode.connect(proc);proc.connect(actx.destination);
-        setState("listening","Listening… talk to Grok");
+        setState("listening","Listening… talk to Cadlum AI");
         if(pendingText){const t=pendingText;pendingText="";sendRealtimeText(t);}
       };
       ws.onmessage=e=>{
         let m;try{m=JSON.parse(e.data);}catch(err){return;}
         if(m.type==="input_audio_buffer.speech_started")setState("listening","Listening…");
         else if(m.type==="input_audio_buffer.speech_stopped"||m.type==="response.created")
-          setState("thinking","Grok thinking…");
+          setState("thinking","Cadlum AI thinking…");
         else if(m.type==="response.output_audio.delta"||m.type==="response.audio.delta"){
-          setState("speaking","Grok speaking");playPCM16(m.delta);
+          setState("speaking","Cadlum AI speaking");playPCM16(m.delta);
         }
         else if(m.type==="response.output_audio.done"||m.type==="response.audio.done")
-          setState("listening","Listening… talk to Grok");
+          setState("listening","Listening… talk to Cadlum AI");
         else if(m.type==="response.output_audio_transcript.done"||m.type==="response.audio_transcript.done"){
           const box=$("#answer");if(box&&m.transcript){box.hidden=false;box.textContent=m.transcript;}
         }
+        else if((m.type==="conversation.item.input_audio_transcription.delta"||m.type==="input_audio_transcription.delta")&&(m.delta||m.transcript)){
+          showHeard(m.transcript||m.delta); setState("listening","Hearing you…");
+        }
         else if(m.type==="conversation.item.input_audio_transcription.completed"&&m.transcript){
-          const box=$("#answer");if(box){box.hidden=false;box.textContent="“"+m.transcript+"”";}
+          showHeard(m.transcript);
         }
         else if(m.type==="response.function_call_arguments.done"&&m.name==="open_tab"){
           try{const a=JSON.parse(m.arguments||"{}");if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab);}catch(err){}
@@ -195,24 +270,29 @@
             ws.send(JSON.stringify({type:"response.create"}));
           }
         }
-        else if(m.type==="error"){stopLive();fallbackListen("Grok error");}
+        else if(m.type==="error"){stopLive();fallbackListen("Cadlum AI error");}
       };
-      ws.onerror=()=>{if(ws){stopLive();fallbackListen("Grok error");}};
+      ws.onerror=()=>{if(ws){stopLive();fallbackListen("Cadlum AI error");}};
       ws.onclose=()=>{ws=null;stopMeter();if(document.body.dataset.voice!=="listening")idle();};
       return true;
     }catch(e){
       stopLive();
-      await fallbackListen("Grok unavailable");
+      await fallbackListen("Cadlum AI unavailable");
       return false;
     }
   }
   async function toggleMic(){
-    if(fallbackRec){try{fallbackRec.stop();}catch(e){}cleanupFallback();idle();return;}
-    if(ws){stopLive();return;}
-    setState("connecting","Connecting to Grok…"); /* acknowledge tap instantly */
+    if(fallbackRec || converse && lastFallback){
+      converse=false; recStopping=true;
+      if(fallbackRec){try{fallbackRec.abort();}catch(e){}}
+      cleanupFallback(); if(window.speechSynthesis)speechSynthesis.cancel();
+      showHeard(""); idle(); return;
+    }
+    if(ws){converse=false;stopLive();return;}
+    converse=true; lastFallback=false;
+    setState("connecting","Connecting to Cadlum AI…"); /* acknowledge tap instantly */
     if(!cfg.grokWorkerUrl){
-      setState("setup","Grok setup needed");
-      await fallbackListen("Grok setup needed");
+      await fallbackListen("Cadlum AI setup needed");
       return;
     }
     await toggleLive();
@@ -224,6 +304,6 @@
     const ok=await toggleLive();
     return ok;
   }
-  window.CadlumVoice={mode,speak,toggleLive,toggleMic,sendText,stopLive,setState};
+  window.CadlumVoice={mode,speak,toggleLive,toggleMic,sendText,stopLive,setState,resumeListening,fallbackListen};
   idle();
 })();

@@ -110,7 +110,7 @@ const VIEWS = {
       Object.values(S.lanes).map(l=>[l.label,l.goal,l.uploads,l.approved,l.pending]))}
     ${sec("Mission timeline (PH)")}
     ${table(["Time","Task"], S.schedule.map(s=>[s.time,s.task]))}
-    <p class="muted reveal">Staff system maintenance until Jan 3, 2027 — testers only login. Grok handback ${esc(S.credits.grokHandback)}.</p>`,
+    <p class="muted reveal">Staff system maintenance until Jan 3, 2027 — testers only login. Director handback ${esc(S.credits.grokHandback)}.</p>`,
 
   funnels: () => `
     <p class="muted reveal">Engagement → clicks → sales.</p>
@@ -145,7 +145,7 @@ const VIEWS = {
     </div>
     ${sec("Credit relay")}
     <p class="reveal">REM credits <b>${S.credits.remRemainingPct}%</b> remaining, reset ${esc(S.credits.reset)}.
-    At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Grok Bot Jan 1.</p>`,
+    At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Director Jan 1.</p>`,
 
   trace: () => `
     <p class="muted reveal">How Cadlum AI built each reply — input → intent → data source → model → answer. Green ok · red failed · amber fallback. Stored only in this browser.</p>
@@ -257,8 +257,9 @@ $("#lockBtn").onclick = () => {
 })();
 
 /* ---------- commands: text + voice ---------- */
-function answer(q){
-  q = q.toLowerCase();
+function answer(raw){
+  const heard = String(raw||"").trim();
+  const q = heard.toLowerCase();
   if(q.includes("rem") && (q.includes("pay") || q.includes("salary")))
     return {tab:"staff", text:`REM pending $${S.lanes.rem.pendingPayUSD.toFixed(2)} — Mimipot $8.70, Maica $2.25. Approved-only $0.075/video. Mark Paid = Edward only.`};
   if(q.includes("funnel") || q.includes("sales") || q.includes("click"))
@@ -270,7 +271,7 @@ function answer(q){
   if(q.includes("blocker"))
     return {tab:"brain", text:S.blockers.join(" · ")};
   if(q.includes("credit") || q.includes("agent"))
-    return {tab:"agents", text:`REM credits ${S.credits.remRemainingPct}% remaining, reset ${S.credits.reset}. Grok handback ${S.credits.grokHandback}.`};
+    return {tab:"agents", text:`REM credits ${S.credits.remRemainingPct}% remaining, reset ${S.credits.reset}. Director handback ${S.credits.grokHandback}.`};
   if(q.includes("staff"))
     return {tab:"staff", text:"Staff system maintenance until Jan 3, 2027 — testers only login. REM: Mimipot 116 approved, Maica 30. Edward: Julius 342, Irizze 150."};
   if(q.includes("brain"))
@@ -279,7 +280,23 @@ function answer(q){
     return {tab:"overview", text:`676 approved videos total, 1 pending audit, ${S.blockers.length} blockers, REM credits ${S.credits.remRemainingPct}%.`};
   if(q.includes("home") || q.includes("close"))
     return {tab:null, text:"Home."};
-  return {tab:null, text:"Try: rem payroll · funnels · pending audit · next post · blockers · credits · staff"};
+  if(/\b(hi|hello|hey|kumusta|kamusta|good morning|good afternoon|good evening)\b/.test(q))
+    return {tab:null, text:"Hello Edward. Cadlum AI here — ask me about payroll, funnels, posting, staff, or blockers."};
+  if(/who are you|your name|ano ka|sino ka/.test(q))
+    return {tab:null, text:"I’m Cadlum AI, your command center for Edward and REM operations."};
+  if(/thank|salamat/.test(q))
+    return {tab:null, text:"You’re welcome, Edward."};
+  if(/what time|anong oras|time now/.test(q))
+    return {tab:null, text:"Philippine time is "+new Date().toLocaleTimeString("en-PH",{timeZone:"Asia/Manila",hour:"numeric",minute:"2-digit"})+"."};
+  if(/what.*(can you do|do you do)|help|tulong/.test(q))
+    return {tab:null, text:"I can check payroll, pending audit, funnels, next posts, staff, credits, and blockers, and open each tab for you."};
+  if(/how are you|kamusta ka/.test(q))
+    return {tab:null, text:"Online and listening, Edward. What should we check first?"};
+  if(/^(yes|yeah|ok|okay|sige|oo)$/.test(q))
+    return {tab:null, text:"Got it. What next?"};
+  if(/^(no|hindi|wala)$/.test(q))
+    return {tab:null, text:"Okay, I’ll stay here. Tap the mic when you’re ready."};
+  return {tab:null, text:`I heard “${heard}”. I don’t have a live answer for that yet — ask me about payroll, audit, funnels, posting, staff, credits, or blockers.`};
 }
 /* ---------- step trace (Kalmex-style reply visualization) ---------- */
 let traceLog = [];
@@ -314,7 +331,8 @@ function saveTrace(run){
 function showTabRefresh(name){ const t=openTab; openTab=null; showTab(name); }
 async function runTrace(q, inputKind, voice){
   const seq = ++traceSeq;
-  const a = answer(q.toLowerCase());
+  const heardBox = $("#heard"); if(heardBox){ heardBox.hidden=false; heardBox.textContent="“"+q+"”"; }
+  const a = answer(q);
   const meta = classify(q.toLowerCase(), a);
   const mode = (window.CadlumVoice && CadlumVoice.mode) || "browser";
   const worker = !!(window.CADLUM_CONFIG && CADLUM_CONFIG.grokWorkerUrl);
@@ -323,7 +341,7 @@ async function runTrace(q, inputKind, voice){
     {label:"Input", detail:inputKind, status:"pending"},
     {label:"Intent", detail:meta.intent, status:"pending"},
     {label:"Data", detail:meta.source, status:"pending"},
-    {label:"Model", detail:grokWanted ? (mode==="grok-live"?"Grok Live":"Grok voice") : "Browser", status:"pending"}
+    {label:"Model", detail:grokWanted ? "Cadlum AI Live" : "Browser", status:"pending"}
   ];
   if(grokWanted && !worker) steps.push({label:"Fallback", detail:"Browser voice", status:"pending"});
   steps.push({label:"Answer", detail:a.tab ? "open "+a.tab : "reply", status:"pending"});
@@ -343,7 +361,7 @@ async function runTrace(q, inputKind, voice){
   const box = $("#answer"); box.hidden = false; box.textContent = a.text;
   if(a.tab) showTab(a.tab); else if(/home|close/i.test(q)) closePanel();
   if(voice){
-    if(window.CadlumVoice) CadlumVoice.speak(a.text);
+    if(window.CadlumVoice) CadlumVoice.speak(a.text,()=>{ if(CadlumVoice.resumeListening)CadlumVoice.resumeListening(); });
     else if(window.speechSynthesis){ speechSynthesis.cancel();
       speechSynthesis.speak(new SpeechSynthesisUtterance(a.text)); }
   }
@@ -367,12 +385,12 @@ async function send(voice, inputKind){
   if(!voice && window.CadlumVoice && CadlumVoice.sendText){
     const handled = await CadlumVoice.sendText(q).catch(()=>false);
     if(handled){
-      const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"Grok",status:"ok"},
-        {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"Grok Live",status:"ok"},
+      const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"Cadlum AI",status:"ok"},
+        {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"Cadlum AI Live",status:"ok"},
         {label:"Answer",detail:"voice",status:"run"}];
       renderTrace(steps);
-      saveTrace({query:q.slice(0,120),input:"text",intent:"Grok Live",
-        time:new Date().toLocaleString("en-PH",{hour12:true}),steps,answer:"Grok Live voice reply"});
+      saveTrace({query:q.slice(0,120),input:"text",intent:"Cadlum AI Live",
+        time:new Date().toLocaleString("en-PH",{hour12:true}),steps,answer:"Cadlum AI Live voice reply"});
       $("#cmd").value=""; return true;
     }
   }

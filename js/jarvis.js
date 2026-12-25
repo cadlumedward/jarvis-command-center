@@ -38,16 +38,27 @@ const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
     last = t;
     ctx.clearRect(0,0,W,H);
     px += (tx-px)*.04; py += (ty-py)*.04;
-    ctx.fillStyle = "#cfeaff";
+    /* flying through stars: slow drift idle, parallax streaks while talking/listening */
+    const voice = document.body.dataset.voice || "idle";
+    const flying = ["listening","speaking","thinking","connecting"].includes(voice);
+    const speed = reduced ? 0 : flying ? 1.15 : .22;
+    ctx.strokeStyle = "#cfeaff"; ctx.fillStyle = "#cfeaff"; ctx.lineCap = "round";
     for(const s of stars){
+      if(!reduced){ s.x -= speed*s.d; s.y += speed*.28*s.d;
+        if(s.x < -24){ s.x = W+24; s.y = Math.random()*H; }
+        if(s.y > H+24){ s.y = -24; s.x = Math.random()*W; } }
+      const sx = s.x + px*26*s.d, sy = s.y + py*18*s.d;
       ctx.globalAlpha = .35 + .65*Math.abs(Math.sin(s.tw + t*s.sp));
-      ctx.beginPath(); ctx.arc(s.x + px*26*s.d, s.y + py*18*s.d, s.r, 0, 7); ctx.fill();
+      if(flying && s.d > .55){ /* streak opposite flight direction */
+        ctx.lineWidth = s.r; ctx.beginPath();
+        ctx.moveTo(sx, sy); ctx.lineTo(sx + 16*s.d, sy - 4.5*s.d); ctx.stroke();
+      } else { ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, 7); ctx.fill(); }
     }
     ctx.fillStyle = "#54d8ff"; /* no shadowBlur: expensive per-particle */
     for(const p of parts){
       ctx.globalAlpha = p.a;
       ctx.beginPath(); ctx.arc(p.x + px*44, p.y + py*30, p.r, 0, 7); ctx.fill();
-      if(!reduced){ p.x += p.vx; p.y += p.vy;
+      if(!reduced){ p.x += p.vx*(flying?3:1); p.y += p.vy*(flying?2:1);
         if(p.y < -6){ p.y = H+6; p.x = Math.random()*W; }
         if(p.x < -6) p.x = W+6; if(p.x > W+6) p.x = -6; }
     }

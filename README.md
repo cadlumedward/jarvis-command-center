@@ -20,3 +20,6 @@ No direct Muse API. Integration = shared records: Brain `00/HANDOFF.md` §6, Cen
 ## Grok voice
 Browser voice default. Grok TTS + Grok Live realtime via Cloudflare Worker proxy — see `docs/GROK-VOICE.md`.
 Paid Grok subscription ≠ xAI API key; key is a Worker secret (`XAI_API_KEY`), never in repo.
+
+## Step trace
+Every text/voice command shows an animated pipeline — Input → Intent → Data source → Model → Answer (green ok, red failed, amber fallback, e.g. Grok not configured → browser voice). Full audit log in the Trace tab, stored only in the browser.

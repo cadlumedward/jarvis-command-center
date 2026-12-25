@@ -63,7 +63,7 @@
   }
   async function toggleLive(){
     if(ws) return stopLive();
-    if(!cfg.grokWorkerUrl){ if(state) state.textContent = "Grok Live: set Worker URL first"; return; }
+    if(!cfg.grokWorkerUrl){ if(state) state.textContent = "Grok Live: set Worker URL first"; if(window.Cadlum&&Cadlum.traceFail) Cadlum.traceFail("Grok Live not configured — Worker URL / xAI API key missing"); return; }
     try{
       if(state) state.textContent = "Grok Live connecting…";
       const tr = await fetch(cfg.grokWorkerUrl.replace(/\/$/,"") + "/realtime/token", {method:"POST"});
@@ -87,7 +87,7 @@
           tools:[{type:"function", name:"open_tab",
             description:"Open a Cadlum AI tab",
             parameters:{type:"object", properties:{tab:{type:"string",
-              enum:["overview","funnels","staff","channels","agents","brain"]}}, required:["tab"]}}],
+              enum:["overview","funnels","staff","channels","agents","trace","brain"]}}, required:["tab"]}}],
           turn_detection:{type:"server_vad"}
         }}));
         micStream = await navigator.mediaDevices.getUserMedia({audio:true});

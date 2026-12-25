@@ -148,6 +148,17 @@ const VIEWS = {
     <p class="reveal">REM credits <b>${S.credits.remRemainingPct}%</b> remaining, reset ${esc(S.credits.reset)}.
     At ≤15% or 2 failures → HANDOFF.md §6 + 05_Credit_Handoff_Log → KuyzMacz → Director Muse → Claude → Grok Bot Jan 1.</p>`,
 
+  trace: () => `
+    <p class="muted reveal">How Cadlum AI built each reply — input → intent → data source → model → answer. Green ok · red failed · amber fallback. Stored only in this browser.</p>
+    ${traceLog.length ? traceLog.map(r=>`
+      <div class="traceRun reveal"><h4>“${esc(r.query)}”</h4>
+      <span class="muted">${esc(r.time)} · ${esc(r.input)} · intent: ${esc(r.intent)}</span>
+      <div class="traceSteps">${r.steps.map(st=>
+        `<span class="traceChip ${esc(st.status)}">${st.status==="ok"?"●":st.status==="fail"?"●":"●"} ${esc(st.label)}${st.detail?" — "+esc(st.detail):""}</span>`).join("")}</div>
+      <p class="muted" style="margin:10px 0 0">${esc(r.answer)}</p></div>`).join("")
+      : `<div class="card reveal">No commands yet. Ask “rem payroll” and watch the pipeline.</div>`}
+    ${traceLog.length?`<button type="button" class="reveal" onclick="Cadlum.clearTrace()">Clear trace log</button>`:""}`,
+
   brain: () => `
     ${sec("Blockers")}
     ${S.blockers.map(b=>`<div class="card reveal" style="margin:8px 0"><span class="warn">⚠</span> ${esc(b)}</div>`).join("")}
@@ -253,20 +264,96 @@ function answer(q){
     return {tab:null, text:"Home."};
   return {tab:null, text:"Try: rem payroll · funnels · pending audit · next post · blockers · credits · staff"};
 }
-function send(voice){
-  const q = $("#cmd").value.trim(); if(!q) return;
-  const a = answer(q);
+/* ---------- step trace (Kalmex-style reply visualization) ---------- */
+let traceLog = [];
+try{ traceLog = JSON.parse(localStorage.getItem("cadlumTraceLog") || "[]"); }catch(e){ traceLog = []; }
+if(!Array.isArray(traceLog)) traceLog = [];
+let traceSeq = 0;
+const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+function classify(q, a){
+  if(/rem.*(pay|salary)/.test(q)) return {intent:"REM payroll", source:"Sheets snapshot · Staff"};
+  if(/funnel|sales|click/.test(q)) return {intent:"Funnels", source:"Snapshot · Funnels"};
+  if(/pending|audit/.test(q)) return {intent:"Pending audit", source:"Sheets snapshot · Audit"};
+  if(/next post|posting|schedule/.test(q)) return {intent:"Posting schedule", source:"Brain · Dec 26 allocation"};
+  if(/blocker/.test(q)) return {intent:"Blockers", source:"Brain HANDOFF · snapshot"};
+  if(/credit|agent/.test(q)) return {intent:"Credits / agents", source:"Brain · credit relay"};
+  if(/staff/.test(q)) return {intent:"Staff status", source:"Sheets snapshot · Staff"};
+  if(/brain/.test(q)) return {intent:"Brain links", source:"Drive Brain"};
+  if(/overview|status/.test(q)) return {intent:"Overview", source:"Snapshot · all lanes"};
+  if(/home|close/.test(q)) return {intent:"Home", source:"—"};
+  return {intent:"unknown", source:"no source matched"};
+}
+function renderTrace(steps){
+  const strip = $("#traceStrip"); if(!strip) return;
+  strip.hidden = false;
+  strip.innerHTML = steps.map(st =>
+    `<span class="tstep ${esc(st.status)}">${esc(st.label)}<small>${esc(st.detail||"")}</small></span>`).join("");
+}
+function saveTrace(run){
+  traceLog.unshift(run); traceLog = traceLog.slice(0,20);
+  try{ localStorage.setItem("cadlumTraceLog", JSON.stringify(traceLog)); }catch(e){}
+  if(openTab === "trace") showTabRefresh("trace");
+}
+function showTabRefresh(name){ const t=openTab; openTab=null; showTab(name); }
+async function runTrace(q, inputKind, voice){
+  const seq = ++traceSeq;
+  const a = answer(q.toLowerCase());
+  const meta = classify(q.toLowerCase(), a);
+  const mode = (window.CadlumVoice && CadlumVoice.mode) || "browser";
+  const worker = !!(window.CADLUM_CONFIG && CADLUM_CONFIG.grokWorkerUrl);
+  const grokWanted = mode !== "browser";
+  const steps = [
+    {label:"Input", detail:inputKind, status:"pending"},
+    {label:"Intent", detail:meta.intent, status:"pending"},
+    {label:"Data", detail:meta.source, status:"pending"},
+    {label:"Model", detail:grokWanted ? (mode==="grok-live"?"Grok Live":"Grok voice") : "Browser", status:"pending"}
+  ];
+  if(grokWanted && !worker) steps.push({label:"Fallback", detail:"Browser voice", status:"pending"});
+  steps.push({label:"Answer", detail:a.tab ? "open "+a.tab : "reply", status:"pending"});
+  renderTrace(steps);
+  const set = async (i,status) => { if(seq!==traceSeq) return false;
+    steps[i].status="run"; renderTrace(steps); await wait(240);
+    if(seq!==traceSeq) return false; steps[i].status=status; renderTrace(steps); return true; };
+  if(!await set(0,"ok")) return null;
+  if(!await set(1, meta.intent==="unknown" ? "fail" : "ok")) return null;
+  if(!await set(2, meta.intent==="unknown" ? "fail" : "ok")) return null;
+  let idx = 3;
+  if(grokWanted && !worker){
+    if(!await set(idx++,"fail")) return null;      /* red: Grok not configured */
+    if(!await set(idx++,"fallback")) return null;  /* amber: browser takes over */
+  } else if(!await set(idx++,"ok")) return null;
+  /* answer/action */
   const box = $("#answer"); box.hidden = false; box.textContent = a.text;
   if(a.tab) showTab(a.tab); else if(/home|close/i.test(q)) closePanel();
   if(voice){
-    if(window.CadlumVoice) CadlumVoice.speak(a.text); /* Grok TTS or browser fallback */
+    if(window.CadlumVoice) CadlumVoice.speak(a.text);
     else if(window.speechSynthesis){ speechSynthesis.cancel();
       speechSynthesis.speak(new SpeechSynthesisUtterance(a.text)); }
   }
+  if(!await set(idx, meta.intent==="unknown" ? "fallback" : "ok")) return null;
+  const run = {query:q.slice(0,120), input:inputKind, intent:meta.intent,
+    time:new Date().toLocaleString("en-PH",{hour12:true}), steps, answer:a.text};
+  saveTrace(run);
+  return run;
+}
+function traceVoiceFail(detail){
+  const steps=[{label:"Input",detail:"voice",status:"fail"},
+    {label:"Intent",detail:"—",status:"pending"},{label:"Data",detail:"—",status:"pending"},
+    {label:"Model",detail:"Browser",status:"pending"},{label:"Answer",detail:"try text",status:"fallback"}];
+  renderTrace(steps);
+  saveTrace({query:"(voice input failed)",input:"voice",intent:"unknown",
+    time:new Date().toLocaleString("en-PH",{hour12:true}),steps,
+    answer:"Voice input failed: "+detail+". Type the command instead."});
+}
+async function send(voice, inputKind){
+  const q = $("#cmd").value.trim(); if(!q) return null;
+  return runTrace(q, inputKind || (voice ? "voice" : "text"), voice);
 }
 $("#sendBtn").onclick = () => send(false);
 $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
-window.Cadlum = {answer, showTab, closePanel};
+window.Cadlum = {answer, showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
+  traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
+$("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };
 $("#micBtn").onclick = () => {
   if(window.CadlumVoice && CadlumVoice.mode === "grok-live"){ CadlumVoice.toggleLive(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -274,8 +361,8 @@ $("#micBtn").onclick = () => {
   const r = new SR(); r.lang = "en-PH";
   $("#voiceState").textContent = "Listening…";
   $("#micBtn").classList.add("listening");
-  r.onresult = e => { $("#cmd").value = e.results[0][0].transcript; send(true); };
-  r.onerror = () => { $("#voiceState").textContent = "Voice standby"; };
+  r.onresult = e => { $("#cmd").value = e.results[0][0].transcript; send(true,"voice"); };
+  r.onerror = e => { $("#voiceState").textContent = "Voice standby"; traceVoiceFail(e.error||"mic error"); };
   r.onend = () => { $("#voiceState").textContent = "Voice standby"; $("#micBtn").classList.remove("listening"); };
   r.start();
 };

@@ -1,12 +1,12 @@
-# Cadlum Tickets → Brain (LIVE 2026-12-26)
+# CAD Nexus Tickets → Brain (LIVE 2026-12-26)
 
-Voice/text flag/command in Cadlum AI creates ticket **CI00001, CI00002, …**
+Voice/text flag/command in CAD Nexus creates ticket **CI00001, CI00002, …**
 sequential, routed to the right agent pipeline, auto-submitted to Worker
 `POST /tickets`, written into Brain 00 as `CIxxxxx.md`. Agents check/respond
 at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH blocks. Export/Copy fallback stays.
 
 ## Live route (verified 2026-12-26 ~01:46 PH)
-Cadlum AI (voice/text) → Cloudflare Worker `cadlum-grok-voice` `POST /tickets`
+CAD Nexus (voice/text) → Cloudflare Worker `cadlum-grok-voice` `POST /tickets`
 → Apps Script `cadlum-ticket-writer` web app (Execute as owner, Anyone,
 shared-token validated in script) → Drive Brain 00 Index & Master Map
 (folder `1Yiy7i4_IAsAtpdAqJZj8ebboC2F1DkZo`) `CIxxxxx.md`, duplicate-safe.

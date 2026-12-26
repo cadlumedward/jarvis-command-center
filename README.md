@@ -1,7 +1,8 @@
-# Cadlum AI — Command Center
+# CAD Nexus
 
 Separate read-only command layer over Edward/REM owner+staff dashboards, Brain, metrics.
 **Does not modify owner/staff dashboard code. No secrets/staff emails/raw payroll in repo.**
+Former names Cadlum AI / Jarvis Command Center are historical aliases only (CI00021/CI00043).
 
 ## Run locally
 `python3 -m http.server 8080` → http://localhost:8080 (Enter = local preview placeholder gate)
@@ -15,7 +16,7 @@ Separate read-only command layer over Edward/REM owner+staff dashboards, Brain, 
 Static seed in `data/snapshot.js` (Dec 25 verified aggregates). Live via serverless proxy — see `docs/CONNECTORS.md`, `proxy/worker.example.js`. Proxy holds secrets server-side, returns aggregates only, owner-auth required.
 
 ## Muse accounts
-No direct Muse API. Integration = shared records: Brain `00/HANDOFF.md` §6, Central Metrics `05_Credit_Handoff_Log`, Muse connection sync. Each Muse writes status/blockers there; Cadlum AI reads via proxy/Drive.
+No direct Muse API. Integration = shared records: Brain `00/HANDOFF.md` §6, Central Metrics `05_Credit_Handoff_Log`, Muse connection sync. Each Muse writes status/blockers there; CAD Nexus reads via proxy/Drive.
 
 ## Grok voice
 Browser voice default. Grok TTS + Grok Live realtime via Cloudflare Worker proxy — see `docs/GROK-VOICE.md`.

@@ -1,8 +1,8 @@
-# Cadlum AI — Grok Voice setup
+# CAD Nexus — Grok Voice setup
 
 ## Important: subscription ≠ API key
 A paid Grok subscription (grok.com / X Premium / SuperGrok) does **not** give API access.
-Grok voice in Cadlum AI uses the **xAI API**, billed separately:
+Grok voice in CAD Nexus uses the **xAI API**, billed separately:
 1. Go to https://console.x.ai → sign in → create team/project.
 2. Add credits / payment method (API billing is separate from subscription).
 3. API Keys → create key. Copy it once; never paste it in chat or commit it.
@@ -18,9 +18,9 @@ npx wrangler deploy
 Worker URL looks like `https://cadlum-grok-voice.<account>.workers.dev`.
 Check: open `<worker>/health` → `{"ok":true,"grokConfigured":true}`.
 
-## Connect Cadlum AI
+## Connect CAD Nexus
 Edit `data/config.js`: set `grokWorkerUrl` to the Worker URL, commit/push.
-Then in Cadlum AI tap the voice-mode button to cycle:
+Then in CAD Nexus tap the voice-mode button to cycle:
 - **Browser fallback voice** — free Chrome speech (default, always works)
 - **Grok voice** — mic = browser recognition, answer spoken by Grok TTS (`POST /tts` → xAI `/v1/tts`)
 - **Grok Live** — mic = realtime speech-to-speech (`wss://api.x.ai/v1/realtime?model=grok-voice-latest`,

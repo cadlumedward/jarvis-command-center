@@ -161,6 +161,7 @@ const AGENT_PIPELINES={
  "Claude":["Intake","Audit","Payroll Check","Findings","Respond"]};
 function assignAgent(q){q=q.toLowerCase();
  if(/payroll check|payroll audit|verify payroll|claude|independent audit|audit findings/.test(q))return"Claude";
+ if(/research|trend|competitor|community|dm lead|inbox|channel metrics/.test(q))return"REM";
  if(/voice|grok|central metrics|metrics sync|payroll coord|director decision|handback/.test(q))return"Director";
  if(/staging|dashboard|bug|fix|code|deploy|backend|login|api/.test(q))return"KuyzMacz";
  if(/coordina|assign|qa review|schedule proof|edward lane|gadget|bahay|talyer|regalo/.test(q))return"Director Muse";
@@ -400,7 +401,7 @@ const VIEWS = {
   agents: () => `
     <p class="muted reveal">Cadlum AI registry — every agent working behind Cadlum AI. Status is registry/sync state, not a live ping.</p>
     <div class="grid">${S.agents.map(a=>
-      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span><br><span class="muted">Check-in: ${esc(a.checkin||"—")} · Credits: ${esc(a.credits||"—")}</span></div>`).join("")}
+      `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Skillsets: ${esc(a.skillsets||"—")}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span><br><span class="muted">Check-in: ${esc(a.checkin||"—")} · Credits: ${esc(a.credits||"—")}</span></div>`).join("")}
     </div>
     ${sec("No-pay connector hub")}
     <p class="reveal"><b>${esc(S.hub.mode)}</b> · Queue: ${esc(S.hub.queue)}<br>Blocks PH: ${S.hub.blocks.map(esc).join(" · ")}<br>Relay: ${esc(S.hub.relay)}</p>

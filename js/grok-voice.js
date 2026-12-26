@@ -14,7 +14,16 @@
   /* Continuous conversation: mic/session stay ON until Edward taps stop.
      Socket drops, token expiry, errors and silence auto-reconnect/resume. */
   let liveWanted=false, connecting=false, connectStartedAt=0, reconnectTimer=0, reconnectDelay=800;
-  let watchdog=0, tokenFails=0, stuckTimer=0, lastKeepalive=0;
+  let watchdog=0, tokenFails=0, stuckTimer=0, lastKeepalive=0, liveErrors=0;
+  const isBillingError=msg=>/402|insufficient|credit|quota|billing|balance|payment required|out of funds/i.test(String(msg||""));
+  function goFallback(reason){ /* credits exhausted / repeated live failure: browser voice, no reconnect loop */
+    clearTimeout(reconnectTimer); reconnectTimer=0; liveWanted=false; converse=true; teardownSocket();
+    if(proc){try{proc.disconnect();}catch(e){}proc=null;}
+    if(srcNode){try{srcNode.disconnect();}catch(e){}srcNode=null;}
+    if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+    const box=$("#answer"); if(box){box.hidden=false;box.textContent="Cadlum AI voice credits unavailable — browser voice fallback on. Mic stays on, tap mic to stop.";}
+    fallbackListen(reason||"credits unavailable",true);
+  }
   let lastAssistantText="", lastAssistantAt=0, pendingResponseText="", pendingFollowup=false;
   const seenEvents=new Set(), seenCalls=new Set(), seenTranscripts=new Set(), recentAudioDeltas=new Map();
   function remember(set,key,cap=300){ if(!key)return false; if(set.has(key))return true; set.add(key); if(set.size>cap)set.delete(set.values().next().value); return false; }
@@ -449,6 +458,10 @@
         }
         else if(m.type==="response.done"||m.type==="response.cancelled"||m.type==="response.failed"){
           if(activeResponseId && rid && rid!==activeResponseId)return;
+          if(m.type==="response.failed"){
+            const emsg=String((m.response&&m.response.status_details&&m.response.status_details.error&&m.response.status_details.error.message)||"");
+            if(isBillingError(emsg)||++liveErrors>=3){goFallback("credits unavailable");return;}
+          }
           responseActive=false;activeResponseId=null;clearTimeout(stuckTimer);
           micGateUntil=Math.max(micGateUntil,speakingUntil+650,Date.now()+350);
           try{ws.send(JSON.stringify({type:"input_audio_buffer.clear"}));}catch(err){} /* drop any echo buffered */
@@ -481,7 +494,8 @@
         else if(m.type==="error"){
           const msg=String((m.error&&m.error.message)||m.message||"");
           if(/already.*(active|in progress)|response.*exist/i.test(msg))return; /* benign overlap notice */
-          teardownSocket(); scheduleReconnect(600); /* error != stop: fresh token, mic stays on */
+          if(isBillingError(msg)||++liveErrors>=3){goFallback("credits unavailable");return;}
+          teardownSocket(); scheduleReconnect(600); /* transient error: fresh token, mic stays on */
         }
       };
       ws.onerror=()=>{try{ws&&ws.close();}catch(e){}}; /* onclose reconnects */

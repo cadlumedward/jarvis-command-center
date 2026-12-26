@@ -417,3 +417,5 @@ body.sleep .mouthSmile{opacity:.55}
 .status-open{color:#9fe6ff}.status-checking{color:#ffd9a0}.status-responded{color:#c8b8ff}.status-done{color:#9fe6c8}.status-blocked{color:#ffb3ab}
 
 .pipeline{margin:8px 0;padding:12px;border:1px solid rgba(84,216,255,.14);border-radius:14px;background:rgba(4,24,43,.45);line-height:2}.stageOn{color:#9fe6c8;border-color:rgba(55,224,139,.55)}
+
+#tabs button{position:relative}.tabBadge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ff4d6d;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;box-shadow:0 0 8px rgba(255,77,109,.7)}

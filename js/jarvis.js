@@ -121,6 +121,13 @@ const table = (head,rows) =>
   `<div class="reveal"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${
     rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 
+
+/* CI00022 notification badges: unseen count per tab, persisted, cleared on view */
+let tabBadges={}; try{tabBadges=JSON.parse(localStorage.getItem("cadlumTabBadges")||"{}")}catch(e){}
+function saveBadges(){try{localStorage.setItem("cadlumTabBadges",JSON.stringify(tabBadges))}catch(e){}}
+function renderBadges(){document.querySelectorAll("#tabs button").forEach(b=>{let el=b.querySelector(".tabBadge");const n=tabBadges[b.dataset.tab]||0;if(!el){el=document.createElement("span");el.className="tabBadge";b.appendChild(el);}el.textContent=n>99?"99+":String(n);el.hidden=!n;b.setAttribute("aria-label",b.dataset.tab+(n?`, ${n} unseen updates`:""));});}
+function bumpBadge(tab,n=1){if(openTab===tab)return;tabBadges[tab]=(tabBadges[tab]||0)+n;saveBadges();renderBadges();}
+function clearBadge(tab){if(tabBadges[tab]){tabBadges[tab]=0;saveBadges();}renderBadges();}
 function funnelHTML(f){
   const max = Math.max(...f.stages.map(s=>parseFloat(String(s[1]).replace(/[^0-9.]/g,""))||0), 1);
   return `<div class="funnel reveal"><h4>${esc(f.label)}</h4>${
@@ -175,7 +182,7 @@ function detectPriority(q){q=q.toLowerCase();if(/urgent|p0|money|delete|password
 /* Explicit ticket command ONLY: "flag: …" / "ticket: …" / "task: …" (colon optional).
    Normal conversation, questions, and words like assign/queue mid-sentence NEVER ticket. */
 function isExplicitTicket(text){return /^\s*(please\s+)?(flag|ticket|task)\s*[:\-]/i.test(String(text||""))||/^\s*(flag|ticket|task)\s+(this|that|it)\b/i.test(String(text||""));}
-function cleanTicketCommand(command){return String(command||"").replace(/^\s*(please\s+)?(flag|ticket|task)\s*[:\-]\s*/i,"").replace(/^\s*(flag|ticket|task)\s+(this|that|it)\s*[:\-]?\s*/i,"").trim().slice(0,300);}
+function cleanTicketCommand(command){return String(command||"").replace(/^\s*(please\s+)?(flag|ticket|task)\s*[:\-]\s*/i,"").replace(/^\s*(flag|ticket|task)\s+(this|that|it)\s*[:\-]?\s*/i,"").trim().slice(0,4000);}
 function createTicket(command,source="command",opts={}){
   const clean=cleanTicketCommand(command); if(!clean)return null;
   /* Dedupe prefix fallback + create_ticket tool for same instruction (60s). */
@@ -268,7 +275,7 @@ async function updateTicketTool(args={}){
   const note=String(args.blocker||args.response||args.note||"").slice(0,1000);
   if(note)t.response=(status==="blocked"?"BLOCKER for "+t.agent+": ":"")+note;
   t.history.push({status,note:(status==="blocked"?"Blocker routed to assigned agent "+t.agent+": ":"")+ (note||"Status updated"),time:nowPH()});
-  saveTickets(); notifyTicket(t,note);
+  saveTickets(); bumpBadge("tickets"); bumpBadge("agents"); notifyTicket(t,note);
   const brain=await submitTicketToBrain(t).catch(()=>({ok:false}));
   if(openTab==="tickets")showTabRefresh("tickets");
   return {ok:!!brain.ok,ticket_id:id,previous_status:prev,status,status_label:TICKET_STATUS_LABEL[status],assigned_agent:t.agent,
@@ -298,7 +305,7 @@ async function pollTicketStatuses(){
     const cur=await getTicketStatusTool({ticket_id:t.id}).catch(()=>null);
     if(cur&&cur.ok&&cur.source==="Brain"&&cur.status!==t.status){
       t.status=cur.status;if(cur.response)t.response=cur.response;
-      t.history.push({status:cur.status,note:"Brain status poll",time:nowPH()});notifyTicket(t,cur.response);saveTickets();
+      t.history.push({status:cur.status,note:"Brain status poll",time:nowPH()});bumpBadge("tickets"); bumpBadge("agents"); notifyTicket(t,cur.response);saveTickets();
     }
   }
   if(openTab==="tickets")showTabRefresh("tickets");
@@ -319,7 +326,7 @@ async function pollTicketStatuses(){
         if(t&&t.status===ev.status)continue;
         if(!t){t={id:ev.ticket_id,command:ev.command,lane:detectLane(ev.command||""),agent:ev.agent||assignAgent(ev.command||""),priority:ev.priority||"P2",status:ev.status,gate:approvalGate(ev.command||""),source:"Brain watcher",created:nowPH(),createdMs:Date.now(),response:ev.response||"",history:[]};tickets.unshift(t);}
         t.status=ev.status;if(ev.response)t.response=ev.response;if(ev.agent)t.agent=ev.agent;
-        t.history.push({status:ev.status,note:"Brain watcher status flip",time:nowPH()});saveTickets();notifyTicket(t,ev.response);
+        t.history.push({status:ev.status,note:"Brain watcher status flip",time:nowPH()});saveTickets();bumpBadge("tickets"); bumpBadge("agents"); notifyTicket(t,ev.response);
         if(window.CadlumVoice&&CadlumVoice.notifyTicketUpdate)CadlumVoice.notifyTicketUpdate(t);
       }
       localStorage.setItem("cadlumTicketEventAt",String(lastEventAt));
@@ -474,7 +481,7 @@ const io = ("IntersectionObserver" in window && !reduced)
 function showTab(name){
   const panel = $("#panel");
   if(openTab === name){ closePanel(); return; }
-  openTab = name;
+  openTab = name; clearBadge(name);
   try{ localStorage.setItem("cadlumOpenTab", name); }catch(e){}
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   $("#panelTitle").textContent = name;
@@ -506,7 +513,9 @@ function closePanel(){
   $$("#tabs button").forEach(b => b.classList.remove("on"));
   if(window.__cadlumGalaxyStart) window.__cadlumGalaxyStart();
 }
-$$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$$("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab)); renderBadges();
+/* snapshot change = unseen update for data tabs */
+(function(){const v=String((window.CADLUM_SNAPSHOT||{}).generatedAt||"");let old="";try{old=localStorage.getItem("cadlumSnapshotSeen")||"";localStorage.setItem("cadlumSnapshotSeen",v);}catch(e){}if(old&&v&&old!==v)["overview","funnels","staff","channels","agents","brain"].forEach(t=>bumpBadge(t));})();
 $("#panelClose").onclick = closePanel;
 $("#homeBtn").onclick = closePanel;
 addEventListener("keydown", e => { if(e.key === "Escape") closePanel(); });
@@ -669,7 +678,7 @@ async function runTrace(q, inputKind, voice){
   const run = {query:q.slice(0,120), input:inputKind, intent:meta.intent,
     time:new Date().toLocaleString("en-PH",{hour12:true}), steps, answer:a.text};
   if(meta.intent==="unknown") RobotFx.warn(); else RobotFx.celebrate();
-  saveTrace(run);
+  saveTrace(run); bumpBadge("trace");
   return run;
 }
 function traceVoiceFail(detail){
@@ -725,7 +734,7 @@ $("#cmd").onkeydown = e => { if(e.key === "Enter") send(false); };
   ["#heard","#answer"].forEach(sel=>{const el=$(sel);if(el)new MutationObserver(sync).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["hidden"]});});
   sync();
 })();
-window.Cadlum = {answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
+window.Cadlum = {badges:()=>({...tabBadges}), bumpBadge, answer, isExplicitTicket, tickets:()=>tickets, ticketSeq:()=>ticketSeq, nextTicketCode:()=>ticketCode(ticketSeq+1), createTicket, updateTicket, pipelines:AGENT_PIPELINES, assignAgent,
   createTicketFromVoice:(text)=>{if(isExplicitTicket(text))return createTicket(text,"voice prefix fallback");return null;}, createTicketTool, getTicketStatusTool, listTicketsTool, updateTicketTool, getCreditBalanceTool, pollTicketStatuses, ticketNotifications:()=>ticketNotifications,
   newTicket:()=>{const el=$("#newTicket");if(el&&el.value.trim()){createTicket(el.value,"flag");showTabRefresh("tickets");}},
   retryTicket:(id)=>{const t=tickets.find(x=>x.id===id);if(t)submitTicketToBrain(t);},

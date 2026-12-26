@@ -7,12 +7,15 @@
 const VOICES = ["ara","eve","leo","rex","sal"];
 const BRAIN00 = "1Yiy7i4_IAsAtpdAqJZj8ebboC2F1DkZo";
 function ticketMd(t){
-  const s=(v,n=500)=>String(v??"").slice(0,n);
-  return `# ${s(t.id,20)} [${s(t.status,20)}] ${s(t.priority,5)} — ${s(t.command,300)}\n\n`+
+  const s=(v,n=4000)=>String(v??"").slice(0,n);
+  const hist=Array.isArray(t.history)?t.history.map(h=>`- ${s(h.time,60)} ${s(h.status,20)}: ${s(h.note,1000)}`).join("\n"):"";
+  return `# ${s(t.id,20)} [${s(t.status,20)}] ${s(t.priority,5)} — ${s(t.command,4000).split("\n")[0]}\n\n`+
   (t.legacyId?`- Legacy ID: ${s(t.legacyId,60)}\n`:"")+
-  `- Lane: ${s(t.lane,40)}\n- Assigned: ${s(t.agent,40)}\n- Gate: ${s(t.gate,80)}\n`+
-  `- Source: ${s(t.source,40)} · Created: ${s(t.created,60)} PH\n- Response: ${s(t.response,1000)||"(waiting agent check)"}\n\n`+
-  `Agents: check at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked in Brain queue. Approval gates stop for Edward.\n`;
+  `- Lane: ${s(t.lane,40)}\n- Assigned: ${s(t.agent,40)}\n- Creator: ${s(t.creator||t.source,60)}\n- Completer: ${s(t.completedBy||t.completer,60)}\n- Gate: ${s(t.gate,80)}\n`+
+  `- Source: ${s(t.source,40)} · Created: ${s(t.created,60)} PH · Updated: ${s(t.updatedAt||t.updated,60)} PH\n- Response: ${s(t.response,4000)||"(waiting agent check)"}\n`+
+  (t.status==="void"?`- Void reason: ${s(t.voidReason||t.response,1000)}\n`:"")+
+  `\n## Command (full, no truncation)\n${s(t.command,4000)}\n\n## History\n${hist||"- (none)"}\n\n`+
+  `Agents: auto-dispatch via Brain queue + watcher; check assigned tickets, move open → checking → responded/done/blocked/void (void needs reason, never delete). Approval gates stop for Edward.\n`;
 }
 export default {
   async fetch(req, env) {
@@ -49,7 +52,12 @@ export default {
         return json({ok:true,id:t.id,fileId:d.fileId||d.id||"",name:d.name||(t.id+".md"),duplicate:Boolean(d.duplicate)});
       }catch(e){ return json({error:"ticket write failed",detail:String(e.message||e).slice(0,200)},502); }
     }
-    if (url.pathname==="/tickets/events" && req.method==="GET") {
+    if (url.pathname==="/tickets" && req.method==="GET") {
+      const u2=new URL(req.url); u2.pathname="/tickets/events"; // list = all events
+      // fall through via events handler by rewriting search since=0
+      url.searchParams.set("since","0");
+    }
+    if ((url.pathname==="/tickets/events"||url.pathname==="/tickets") && req.method==="GET") {
       if (origin && origin!==allowed) return json({error:"origin not allowed"},403);
       if (!driveConfigured) return json({error:"Brain ticket webhook not configured"},503);
       try{const u=new URL(env.BRAIN_TICKET_WEBHOOK);
@@ -75,7 +83,7 @@ export default {
         const d=await r.json().catch(()=>({}));
         if(!r.ok||d.ok===false) return json({ok:false,ticket_id:id,error:String(d.error||"Brain ticket read failed — Apps Script doGet deployment update may be needed").slice(0,240),status:r.status},502);
         return json({ok:true,ticket_id:id,status:d.status||"open",command:d.command||"",
-          agent:d.agent||d.assigned_agent||"",priority:d.priority||"",response:d.response||"",source:"Brain"});
+          agent:d.agent||d.assigned_agent||"",priority:d.priority||"",response:d.response||"",creator:d.creator||"",completer:d.completer||"",void_reason:d.void_reason||"",history:d.history||[],source:"Brain"});
       }catch(e){ return json({ok:false,ticket_id:id,error:"ticket read failed",detail:String(e.message||e).slice(0,200)},502); }
     }
     if (url.pathname==="/credits" && req.method==="GET") {

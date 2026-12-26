@@ -1,7 +1,7 @@
 // Seed snapshot — verified 2026-12-25 PH. NO secrets, NO staff emails, NO raw payroll rows.
 // Live data replaces this via proxy (see docs/CONNECTORS.md). Amounts are owner-visible aggregates only.
 window.CADLUM_SNAPSHOT = {
-  asOf: "2026-12-25 23:40 PH",
+  asOf: "2026-12-26 13:59 PH",
   credits: { remRemainingPct: 40, reset: "Dec 27 5:40 PM PH", grokHandback: "Jan 1, 2027 3:49 PM PH" },
   lanes: {
     rem: { label:"Yie Ang / REM", goal:"₱50,000/mo by Jun 2027", uploads:170, approved:146, rejected:12, duplicate:12, pending:0,
@@ -26,7 +26,7 @@ window.CADLUM_SNAPSHOT = {
     {name:"Director Muse",skillsets:"Coordination · Edward-lane Research · QA review · Overflow",role:"Muse #3 · Relay #2 · Overflow & Support Desk",status:"Standby · connected",access:"Work data freely: dashboards, staff, payroll, videos, Brain",via:"Muse connection + Brain sync",checkin:"Relay / overflow",credits:"Report at check-in"},
     {name:"Claude",skillsets:"Independent Audit · Payroll check · Findings",role:"Relay #3 · auditor / checker",status:"Standby",access:"Brain records · audit findings",via:"Brain HANDOFF §6",checkin:"Audit request",credits:"Auditor"},
     {name:"Grok",skillsets:"Voice conversation · Ticket tools backend",role:"Voice + realtime conversation backend",status:"Connected via Worker",access:"Cadlum AI voice only · no Brain/staff data",via:"Cloudflare Worker · secret server-side",checkin:"Voice realtime",credits:"xAI API connected"}],
-  blockers:["Apps Script backend access (live staff/payroll API)","Pet 2nd video + personal backup graphics",
+  blockers:["Content Manager PASS creative Dec26 Kusina/Beauty — HOLD publish, native Shopee affiliate links/tag QA pending (Brain 12 content-manager-pass-2026-12-26.md)","Apps Script backend access (live staff/payroll API)","Pet 2nd video + personal backup graphics",
     "IG professional-account decision","7 Julius approved w/o Earnings row + 3 duplicate Earnings IDs",
     "REM QA Labeler unassigned","Owner logged-in dashboard retest"],
   funnels:{

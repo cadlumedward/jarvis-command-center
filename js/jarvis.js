@@ -1,4 +1,4 @@
-/* Cadlum AI — minimalist galaxy command center. Read-only, separate from owner/staff dashboards. */
+/* CAD Nexus — minimalist galaxy command center. Read-only, separate from owner/staff dashboards. */
 const S = window.CADLUM_SNAPSHOT || window.JARVIS_SNAPSHOT;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -135,7 +135,7 @@ function funnelHTML(f){
 /* ---------- Cadlum tickets: flag/command -> ticket -> right agent checks/responds ---------- */
 let tickets=[]; try{tickets=JSON.parse(localStorage.getItem("cadlumTickets")||"[]")}catch(e){}
 if(!Array.isArray(tickets))tickets=[];
-if(!tickets.length){try{const old=JSON.parse(localStorage.getItem("cadlumTaskDrafts")||"[]");if(Array.isArray(old))tickets=old.map(t=>({id:t.id,command:t.command,lane:"Cadlum AI",agent:t.agent,priority:"P2",status:"open",gate:t.gate,source:"migrated draft",created:t.created,response:"",history:[{status:"open",note:"Migrated task draft",time:t.created}]}));}catch(e){}}
+if(!tickets.length){try{const old=JSON.parse(localStorage.getItem("cadlumTaskDrafts")||"[]");if(Array.isArray(old))tickets=old.map(t=>({id:t.id,command:t.command,lane:"CAD Nexus",agent:t.agent,priority:"P2",status:"open",gate:t.gate,source:"migrated draft",created:t.created,response:"",history:[{status:"open",note:"Migrated task draft",time:t.created}]}));}catch(e){}}
 const TICKET_STATUSES=["open","checking","responded","done","blocked"];
 /* Ticket codes: CI00001, CI00002, ... sequential, never reused in this browser.
    Existing local tickets migrate oldest -> newest, preserving all data + legacy ID. */
@@ -152,7 +152,7 @@ function saveTickets(){try{localStorage.setItem("cadlumTickets",JSON.stringify(t
 })();
 function nextTicketCode(){return ticketCode(++ticketSeq);}
 function nowPH(){return new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",hour12:true});}
-function detectLane(q){q=q.toLowerCase();if(/rem|kusina|beauty|pet|yie/.test(q))return"REM";if(/edward|gadget|bahay|talyer|regalo|julius|irizze/.test(q))return"Edward";if(/staff|payroll|login|tester/.test(q))return"Staff";if(/post|channel|facebook|instagram|threads|shopee/.test(q))return"Channels";if(/cadlum|robot|voice|ticket|dashboard|brain/.test(q))return"Cadlum AI";return"Operations";}
+function detectLane(q){q=q.toLowerCase();if(/rem|kusina|beauty|pet|yie/.test(q))return"REM";if(/edward|gadget|bahay|talyer|regalo|julius|irizze/.test(q))return"Edward";if(/staff|payroll|login|tester/.test(q))return"Staff";if(/post|channel|facebook|instagram|threads|shopee/.test(q))return"Channels";if(/cadlum|nexus|robot|voice|ticket|dashboard|brain/.test(q))return"CAD Nexus";return"Operations";}
 const AGENT_PIPELINES={
  "REM":["Intake","Content / Tag QA","Schedule","Post / Measure","Respond"],
  "Director Muse":["Intake","Coordinate","QA Review","Approval Gate","Respond"],
@@ -182,7 +182,7 @@ function createTicket(command,source="command",opts={}){
   const dup=tickets.find(t=>cleanTicketCommand(t.command).toLowerCase()===clean.toLowerCase()&&Date.now()-(t.createdMs||0)<60000);
   if(dup)return dup;
   const agent=AGENT_PIPELINES[opts.agent]?opts.agent:assignAgent(clean);
-  const t={id:nextTicketCode(),command:clean,lane:opts.lane||detectLane(clean),agent,priority:["P0","P1","P2"].includes(opts.priority)?opts.priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),createdMs:Date.now(),createdBy:"Edward via Cadlum AI",completedBy:"",updatedAt:nowPH(),dispatch:"Brain queue auto-dispatch to "+agent,response:"",history:[{status:"open",note:`Created via ${source}; assigned ${agent}; pipeline ${(AGENT_PIPELINES[agent]||[]).join(" → ")}`,time:nowPH()}]};
+  const t={id:nextTicketCode(),command:clean,lane:opts.lane||detectLane(clean),agent,priority:["P0","P1","P2"].includes(opts.priority)?opts.priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),createdMs:Date.now(),createdBy:"Edward via CAD Nexus",completedBy:"",updatedAt:nowPH(),dispatch:"Brain queue auto-dispatch to "+agent,response:"",history:[{status:"open",note:`Created via ${source}; assigned ${agent}; pipeline ${(AGENT_PIPELINES[agent]||[]).join(" → ")}`,time:nowPH()}]};
   t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();
   t.brainPromise=submitTicketToBrain(t); return t;
 }
@@ -347,7 +347,7 @@ function updateTicket(id,status,response){
   t.history.push({status,note:t.response||"Status updated",time:nowPH()});saveTickets();
   if(openTab==="tickets")showTabRefresh("tickets");return t;
 }
-function ticketMarkdown(){return "# Cadlum AI Tickets — Brain Queue\n\nTicket codes: CI00001, CI00002, … sequential, never reused. Legacy CAD-… IDs migrate to CI codes (legacy ID kept below). Agents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward. Next local code: "+ticketCode(ticketSeq+1)+".\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n${t.legacyId?`- Legacy ID: ${t.legacyId}\n`:""}- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH · Brain sync: ${t.brainSync||"pending"}\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
+function ticketMarkdown(){return "# CAD Nexus Tickets — Brain Queue\n\nTicket codes: CI00001, CI00002, … sequential, never reused. Legacy CAD-… IDs migrate to CI codes (legacy ID kept below). Agents: check assigned tickets at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH. Move open → checking → responded/done/blocked. Write result + trace to Brain. Approval gates stop for Edward. Next local code: "+ticketCode(ticketSeq+1)+".\n\n"+tickets.map(t=>`## ${t.id} [${t.status}] ${t.priority} — ${t.command}\n${t.legacyId?`- Legacy ID: ${t.legacyId}\n`:""}- Lane: ${t.lane}\n- Assigned: ${t.agent}\n- Pipeline: ${(AGENT_PIPELINES[t.agent]||[]).join(" → ")} · Stage: ${ticketStage(t)}\n- Gate: ${t.gate}\n- Source: ${t.source} · Created: ${t.created} PH · Brain sync: ${t.brainSync||"pending"}\n- Response: ${t.response||"(waiting agent check)"}\n- History: ${t.history.map(h=>`${h.time} ${h.status}: ${h.note}`).join(" | ")}\n`).join("\n");}
 function ticketHTML(t){
   return `<details class="ticket reveal" ${t.status==="open"?"open":""}><summary><b>${esc(t.id)}</b> <span class="chip status-${esc(t.status)}">${esc(t.status)}</span> <span class="chip">${esc(t.priority)}</span> ${esc(t.command)}<br><span class="muted">${esc(t.lane)} · ${esc(t.agent)} · Stage: ${esc(ticketStage(t))} · ${esc(t.created)} PH · ${esc(t.gate)}</span></summary>
   <p class="muted">${t.legacyId?`Legacy ${esc(t.legacyId)} · `:""}Brain: ${esc(t.brainSync||"pending")} · Source: ${esc(t.source)} · Response: ${esc(t.response||"Waiting for assigned agent to check at next block.")}</p>
@@ -399,7 +399,7 @@ const VIEWS = {
     <p class="muted reveal">QA: 40% leniency Kusina/Pet/personal · Beauty 100% exact · mismatch = hold, no post.</p>`,
 
   agents: () => `
-    <p class="muted reveal">Cadlum AI registry — every agent working behind Cadlum AI. Status is registry/sync state, not a live ping.</p>
+    <p class="muted reveal">CAD Nexus registry — every agent working behind CAD Nexus. Status is registry/sync state, not a live ping.</p>
     <div class="grid">${S.agents.map(a=>
       `<div class="card reveal"><b>${esc(a.name)}</b><br>${esc(a.role)}<br><span class="muted">${esc(a.status)}</span><br><span class="muted">Skillsets: ${esc(a.skillsets||"—")}</span><br><span class="muted">Access: ${esc(a.access||"—")}</span><br><span class="muted">Via: ${esc(a.via||"Brain")}</span><br><span class="muted">Check-in: ${esc(a.checkin||"—")} · Credits: ${esc(a.credits||"—")}</span></div>`).join("")}
     </div>
@@ -410,8 +410,8 @@ const VIEWS = {
     <div class="reveal"><button type="button" onclick="Cadlum.showTab('tickets')">Open Tickets</button> <button type="button" onclick="Cadlum.exportTickets()">Export Brain queue .md</button></div>
     ${sec("Approval gates")}
     <p class="reveal">${S.hub.gates.map(g=>`<span class="chip">${esc(g)}</span>`).join("")}<br><span class="muted">Read-only auto. Actions above stop for Edward yes.</span></p>
-    ${sec("How Cadlum AI reaches them")}
-    <p class="reveal">No direct Muse / Claude API exists. Cadlum AI coordinates through the shared Brain:
+    ${sec("How CAD Nexus reaches them")}
+    <p class="reveal">No direct Muse / Claude API exists. CAD Nexus coordinates through the shared Brain:
     <b>HANDOFF.md §6</b> (exact state) + <b>05_Credit_Handoff_Log</b> (3-line handover) + Muse connection sync records.
     Voice runs through the Cloudflare Worker; the API secret stays server-side, never in this page or repo.</p>
     ${sec("Task handoff protocol")}
@@ -440,7 +440,7 @@ const VIEWS = {
     ${tickets.length?tickets.map(ticketHTML).join(""):`<div class="card reveal">No tickets yet. Say “flag: check REM posting”.</div>`}`,
 
   trace: () => `
-    <p class="muted reveal">How Cadlum AI built each reply — input → intent → data source → model → answer. Green ok · red failed · amber fallback. Stored only in this browser.</p>
+    <p class="muted reveal">How CAD Nexus built each reply — input → intent → data source → model → answer. Green ok · red failed · amber fallback. Stored only in this browser.</p>
     ${traceLog.length ? traceLog.map(r=>`
       <div class="traceRun reveal"><h4>“${esc(r.query)}”</h4>
       <span class="muted">${esc(r.time)} · ${esc(r.input)} · intent: ${esc(r.intent)}</span>
@@ -576,11 +576,11 @@ function answer(raw){
   if(q.includes("home") || q.includes("close"))
     return {tab:null, text:"Home."};
   if(/\b(hi|hello|hey|kumusta|kamusta|good morning|good afternoon|good evening)\b/.test(q))
-    return {tab:null, text:"Hello Edward. Cadlum AI here — ask me about payroll, funnels, posting, staff, or blockers."};
+    return {tab:null, text:"Hello Edward. CAD Nexus here — ask me about payroll, funnels, posting, staff, or blockers."};
   if(/still using grok|using grok|are you grok|grok ba|voice.*grok/.test(q))
-    return {tab:null, text:"Yes Edward — voice conversation is still Grok, labeled Cadlum AI on screen. Normal talk stays conversation; only flag:, ticket:, or task: creates a ticket."};
+    return {tab:null, text:"Yes Edward — voice conversation is still Grok, labeled CAD Nexus on screen. Normal talk stays conversation; only flag:, ticket:, or task: creates a ticket."};
   if(/who are you|your name|ano ka|sino ka/.test(q))
-    return {tab:null, text:"I’m Cadlum AI, your command center for Edward and REM operations."};
+    return {tab:null, text:"I’m CAD Nexus, your command center for Edward and REM operations."};
   if(/thank|salamat/.test(q))
     return {tab:null, text:"You’re welcome, Edward."};
   if(/what time|anong oras|time now/.test(q))
@@ -639,7 +639,7 @@ async function runTrace(q, inputKind, voice){
     {label:"Input", detail:inputKind, status:"pending"},
     {label:"Intent", detail:meta.intent, status:"pending"},
     {label:"Data", detail:meta.source, status:"pending"},
-    {label:"Model", detail:grokWanted ? "Cadlum AI Live" : "Browser", status:"pending"}
+    {label:"Model", detail:grokWanted ? "CAD Nexus Live" : "Browser", status:"pending"}
   ];
   if(grokWanted && !worker) steps.push({label:"Fallback", detail:"Browser voice", status:"pending"});
   steps.push({label:"Ticket", detail:a.ticket?a.ticket.id+" → "+a.ticket.agent:"—", status:"pending"});
@@ -688,13 +688,13 @@ async function send(voice, inputKind){
     const ticket = isExplicitTicket(q) ? createTicket(q,"flag/command") : null; /* ticket + Grok conversation together */
     const handled = await CadlumVoice.sendText(q).catch(()=>false);
     if(handled){
-      const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"Cadlum AI",status:"ok"},
-        {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"Cadlum AI Live",status:"ok"},
+      const steps=[{label:"Input",detail:"text",status:"ok"},{label:"Intent",detail:"CAD Nexus",status:"ok"},
+        {label:"Data",detail:"Cadlum context",status:"ok"},{label:"Model",detail:"CAD Nexus Live",status:"ok"},
         {label:"Ticket",detail:ticket?ticket.id+" → "+ticket.agent:"— conversation only",status:"ok"},
         {label:"Answer",detail:"voice",status:"run"}];
       renderTrace(steps);
-      saveTrace({query:q.slice(0,120),input:"text",intent:"Cadlum AI Live",
-        time:new Date().toLocaleString("en-PH",{hour12:true}),steps,answer:"Cadlum AI Live voice reply"});
+      saveTrace({query:q.slice(0,120),input:"text",intent:"CAD Nexus Live",
+        time:new Date().toLocaleString("en-PH",{hour12:true}),steps,answer:"CAD Nexus Live voice reply"});
       $("#cmd").value=""; return true;
     }
   }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cadlum AI — Command Center</title>
-<meta name="description" content="Cadlum AI — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
+<title>CAD Nexus</title>
+<meta name="description" content="CAD Nexus — minimalist galaxy command center for Edward + REM operations. Read-only, separate from owner/staff dashboards.">
 <link rel="stylesheet" href="css/jarvis.css?v=14">
 </head>
 <body>
@@ -19,7 +19,7 @@
 <div id="authGate">
   <div class="gateCard">
     <div class="gateCore" aria-hidden="true"><span></span></div>
-    <h1>CADLUM&nbsp;AI</h1>
+    <h1>CAD&nbsp;NEXUS</h1>
     <p>Command center. Owner access only.</p>
     <button id="enterBtn" type="button">Enter</button>
     <p class="muted">Preview gate — production owner login via Cloudflare Access / Vercel Auth. Read-only · separate from owner/staff dashboards.</p>
@@ -29,12 +29,12 @@
 <!-- App : minimalist home, data only inside tabs -->
 <div id="app" hidden>
   <header>
-    <button id="homeBtn" type="button" title="Home">CADLUM&nbsp;AI</button>
+    <button id="homeBtn" type="button" title="Home">CAD&nbsp;NEXUS</button>
     <div class="statusDot"><span class="pulse"></span> ONLINE</div>
     <button id="lockBtn" type="button" title="Lock — return to start gate (preview only, not security)">Lock</button>
   </header>
 
-  <nav id="tabs" aria-label="Cadlum AI sections">
+  <nav id="tabs" aria-label="CAD Nexus sections">
     <button type="button" data-tab="overview"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Overview</span></button>
     <button type="button" data-tab="funnels"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6.2 7.2V19l-3.6-2v-4.8L4 5z"/></svg><span>Funnels</span></button>
     <button type="button" data-tab="staff"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.2.2 3.6 1.6 4 4"/></svg><span>Staff</span></button>
@@ -48,7 +48,7 @@
   <!-- Big robot hero (home) -->
   <main id="hero">
     <div id="robotWrap" aria-hidden="true">
-      <svg id="robot" viewBox="0 0 600 640" role="img" aria-label="Cadlum AI robot">
+      <svg id="robot" viewBox="0 0 600 640" role="img" aria-label="CAD Nexus robot">
         <defs>
           <linearGradient id="armor" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stop-color="#f4fbff"/><stop offset=".45" stop-color="#a9c6da"/>
@@ -138,7 +138,7 @@
         </g>
       </svg>
     </div>
-    <p id="heroHint">Tap the mic — talk to Cadlum AI</p>
+    <p id="heroHint">Tap the mic — talk to CAD Nexus</p>
   </main>
 
   <!-- Tab panel : hidden until a tab is opened -->
@@ -152,7 +152,7 @@
 
   <footer>
     <button id="traceStrip" type="button" hidden title="Open step trace audit log" aria-label="Open step trace audit log"></button>
-    <section id="captionBox" hidden aria-label="Cadlum AI captions">
+    <section id="captionBox" hidden aria-label="CAD Nexus captions">
       <button id="captionToggle" type="button" aria-expanded="true" title="Collapse captions">
         <span>Captions</span><span id="captionChevron" aria-hidden="true">⌄</span>
       </button>
@@ -162,7 +162,7 @@
       </div>
     </section>
     <div id="voiceDock">
-      <button id="micBtn" type="button" title="Talk to Cadlum AI" aria-label="Talk to Cadlum AI" aria-pressed="false">
+      <button id="micBtn" type="button" title="Talk to CAD Nexus" aria-label="Talk to CAD Nexus" aria-pressed="false">
         <span class="micRing r1" aria-hidden="true"></span><span class="micRing r2" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -171,20 +171,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
       </button>
     </div>
-    <p id="voiceState" role="status" aria-live="polite">Tap to talk to Cadlum AI</p>
+    <p id="voiceState" role="status" aria-live="polite">Tap to talk to CAD Nexus</p>
     <div id="cmdBar" hidden>
-      <input id="cmd" type="text" autocomplete="off" placeholder="Ask Cadlum AI…">
-      <button id="sendBtn" type="button" title="Send to Cadlum AI" aria-label="Send to Cadlum AI">
+      <input id="cmd" type="text" autocomplete="off" placeholder="Ask CAD Nexus…">
+      <button id="sendBtn" type="button" title="Send to CAD Nexus" aria-label="Send to CAD Nexus">
         <svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg>
       </button>
     </div>
-    <p class="footLine">CADLUM AI <i>·</i> VOICE <i>·</i> <span id="footState">ONLINE</span></p>
+    <p class="footLine">CAD NEXUS <i>·</i> VOICE <i>·</i> <span id="footState">ONLINE</span></p>
   </footer>
 </div>
 
-<script src="data/snapshot.js?v=8"></script>
+<script src="data/snapshot.js?v=9"></script>
 <script src="data/config.js?v=2"></script>
-<script src="js/jarvis.js?v=26"></script>
-<script src="js/grok-voice.js?v=27"></script>
+<script src="js/jarvis.js?v=27"></script>
+<script src="js/grok-voice.js?v=28"></script>
 </body>
 </html>

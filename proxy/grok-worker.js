@@ -1,4 +1,4 @@
-// Cadlum AI Worker — voice proxy + ticket-to-Brain writer. Secrets only in Worker, never repo/browser.
+// CAD Nexus Worker — voice proxy + ticket-to-Brain writer. Secrets only in Worker, never repo/browser.
 // Routes: GET /health · POST /tts · POST /realtime/token · POST /tickets {ticket} · GET /tickets/CIxxxxx
 // Secrets: XAI_API_KEY · BRAIN_TICKET_WEBHOOK (Apps Script web-app URL) · BRAIN_TICKET_TOKEN (shared token)
 // Vars: ALLOWED_ORIGIN · BRAIN_TICKETS_FOLDER_ID (default Brain 00) · TICKET_WRITE_TOKEN (optional, recommended)

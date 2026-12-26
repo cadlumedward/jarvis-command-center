@@ -328,7 +328,7 @@ body.reduced .shoulder{animation:none!important}
     <div>
       <div class="label">Reports · since project start</div>
       <h2>WEEKLY COMPARISON</h2>
-      <div class="rep-note">Graphs + pies from recorded data only. <b>?</b> means not recorded yet — never shown as zero and never invented. Next Shopee screenshot: Dec 28.</div>
+      <div class="rep-note">Graphs + pies from recorded data only. <b>?</b> means not recorded yet — never shown as zero and never invented. Latest Shopee screenshot Dec 27: Dec 19–25 ≈₱1.1K est. comm (rounded, overlaps Dec 15–21 — not added to cumulative).</div>
     </div>
     <div class="rep-controls">
       <label>Compare week A<select id="repWeekA" aria-label="Compare week A"></select></label>
@@ -337,8 +337,8 @@ body.reduced .shoulder{animation:none!important}
   </div>
 
   <div class="rep-kpis">
-    <div class="rep-kpi"><div class="label">Cumulative commission</div><div class="big">₱307.50</div><div class="sub">6 orders · 0.31% of ₱100K</div></div>
-    <div class="rep-kpi"><div class="label">Best recorded week</div><div class="big">₱290.80</div><div class="sub">Dec 15–21 · 163 clicks · ₱1.78/click</div></div>
+    <div class="rep-kpi"><div class="label">Cumulative commission (confirmed)</div><div class="big">₱307.50</div><div class="sub">6 orders · 0.31% of ₱100K · Dec 19–25 overlap not added</div></div>
+    <div class="rep-kpi"><div class="label">Latest week Dec 19–25</div><div class="big">≈₱1.1K</div><div class="sub">202 clicks · 15 orders · ≈₱5.45/click · 7.4% conv. · rounded/approx</div></div>
     <div class="rep-kpi"><div class="label">Budol followers</div><div class="big">108</div><div class="sub">Dec 21 row · target 400 by Jan 4</div></div>
     <div class="rep-kpi"><div class="label">Tracker ready</div><div class="big">278</div><div class="sub">of 933 · Needs 537 · Dec 26–27</div></div>
   </div>
@@ -346,7 +346,7 @@ body.reduced .shoulder{animation:none!important}
   <div class="rep-grid">
     <div class="rep-card">
       <div class="label">Affiliate · weekly</div><h3>Commission by week</h3>
-      <div class="rep-sub">Dec 22–27 is partial and awaiting the Dec 28 screenshot, so it stays “?”.</div>
+      <div class="rep-sub">Dec 19–25 ≈₱1,100 is rounded/approx and overlaps Dec 15–21 — shown for trend, never added to cumulative. Top: VETEK WD08 2 sold ≈₱6.6K sales / ₱478.8 comm.</div>
       <div id="repCommissionChart"></div>
     </div>
     <div class="rep-card">
@@ -402,7 +402,7 @@ body.reduced .shoulder{animation:none!important}
   </div>
 </section>
 </main>
-<footer>CAD Nexus · Nexus V3.6 preview · reports data as-of Dec 27, 2026 · unknown shown as ? · preview only, live unchanged</footer>
+<footer>CAD Nexus · reports data as-of Dec 27, 2026 · Dec 19–25 Shopee ≈ rounded/overlap · unknown shown as ?</footer>
 
 <script>
 const TABS=[['main','Main'],['posting','Posting'],['goals','Goals'],['reports','Reports'],['staff','Staff'],['tickets','Tickets'],['pages','Pages'],['platforms','Platforms'],['projects','Projects'],['agents','Agents']];
@@ -690,7 +690,7 @@ setState('IDLE');
  const WEEKS=[
   {id:'dec8',label:'Dec 8–14',commission:16.70,clicks:null,orders:3,followers:null,views:null,ready:null,needs:null,posted:null},
   {id:'dec15',label:'Dec 15–21',commission:290.80,clicks:163,orders:3,followers:108,views:null,ready:null,needs:null,posted:null},
-  {id:'dec22',label:'Dec 22–27*',commission:null,clicks:null,orders:null,followers:null,views:20693,ready:278,needs:537,posted:59}
+  {id:'dec19',label:'Dec 19–25≈',commission:1100,clicks:202,orders:15,followers:null,views:20693,ready:278,needs:537,posted:59}
  ];
  const C={violet:'#a78bfa',blue:'#38bdf8',pink:'#e879f9',teal:'#5eead4',amber:'#fbbf24',indigo:'#818cf8',rose:'#fb7185',slate:'#64748b'};
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -726,10 +726,10 @@ setState('IDLE');
   el.innerHTML=out+'</svg>';
  }
  const $=id=>document.getElementById(id);
- barChart($('repCommissionChart'),WEEKS.map((w,i)=>({label:w.label,value:w.commission,color:[C.indigo,C.pink,C.slate][i]})),money);
+ barChart($('repCommissionChart'),WEEKS.map((w,i)=>({label:w.label,value:w.commission,color:[C.indigo,C.pink,C.teal][i]})),money);
  barChart($('repClicksChart'),[
   {label:'Dec 8–14 clicks',value:null,color:C.slate},{label:'Dec 15–21 clicks',value:163,color:C.blue},
-  {label:'Dec 8–14 orders',value:3,color:C.teal},{label:'Dec 15–21 orders',value:3,color:C.teal}
+  {label:'Dec 19–25 clicks',value:202,color:C.blue},{label:'Dec 8–14 orders',value:3,color:C.teal},{label:'Dec 15–21 orders',value:3,color:C.teal},{label:'Dec 19–25 orders',value:15,color:C.teal}
  ],num);
  pieChart($('repTrackerPie'),[{label:'Ready',value:278,color:C.teal},{label:'Needs Link',value:537,color:C.amber},{label:'Posted',value:59,color:C.blue},{label:'Removed',value:59,color:C.rose}]);
  pieChart($('repTicketsPie'),[{label:'Done',value:30,color:C.teal},{label:'Open',value:16,color:C.blue},{label:'Blocked',value:3,color:C.amber},{label:'Checking',value:2,color:C.violet},{label:'Void',value:4,color:C.slate},{label:'Responded',value:1,color:C.pink}]);
@@ -749,7 +749,7 @@ setState('IDLE');
 
  const selA=$('repWeekA'),selB=$('repWeekB');
  WEEKS.forEach(w=>{selA.add(new Option(w.label,w.id));selB.add(new Option(w.label,w.id))});
- selA.value='dec8';selB.value='dec15';
+ selA.value='dec15';selB.value='dec19';
  const METRICS=[
   ['Commission','commission',money],['Clicks','clicks',num],['Orders','orders',num],
   ['₱ / click',null,w=>w.commission!=null&&w.clicks?'₱'+(w.commission/w.clicks).toFixed(2):'?'],
@@ -757,7 +757,7 @@ setState('IDLE');
  ];
  function renderCompare(){
   const A=WEEKS.find(w=>w.id===selA.value),B=WEEKS.find(w=>w.id===selB.value);
-  $('repCompareTitle').textContent=A.label+' vs '+B.label+(B.id==='dec22'||A.id==='dec22'?' · *partial, Dec 28 screenshot pending':'');
+  $('repCompareTitle').textContent=A.label+' vs '+B.label+(B.id==='dec19'||A.id==='dec19'?' · ≈ rounded/approx, overlaps Dec 15–21, not in cumulative':'');
   let html=`<tr><th>Metric</th><th>${esc(A.label)}</th><th>${esc(B.label)}</th><th>Delta B − A</th></tr>`;
   METRICS.forEach(([label,key,format])=>{
    let av,bv,delta='—';

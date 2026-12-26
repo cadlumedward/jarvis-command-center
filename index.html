@@ -272,7 +272,7 @@ nav,#tabToggle,.view:not(#view-main),.view:not(#view-main) .panel,.rep-card,.clo
 @media(max-width:760px){nav,.view:not(#view-main),.view:not(#view-main) .panel,.rep-card{backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}}
 </style></head><body>
 <canvas id="starCanvas" aria-hidden="true"></canvas>
-<header><div class="logo">CAD <span>NEXUS</span></div><div class="badge">V4.3 SPEAK-ONCE FIX · TAP MIC · NEXUS TALKS BACK</div></header>
+<header><div class="logo">CAD <span>NEXUS</span></div><div class="badge">V4.4 CONTINUOUS CALL · TAP MIC · NEXUS TALKS BACK</div></header>
 <nav id="tabs" aria-label="CAD Nexus tabs"></nav>
 <button id="tabToggle" type="button" aria-controls="tabs" aria-expanded="true" aria-label="Close tab menu" title="Close tabs ( [ )"><span class="chev" aria-hidden="true">‹</span></button>
 
@@ -745,7 +745,7 @@ requestAnimationFrame(frame);
        ttsStatus=document.getElementById('ttsStatus');
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  const TTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
- let rec=null,listening=false,gotFinal=false,hadError=false,voices=[];
+ let rec=null,listening=false,gotFinal=false,hadError=false,voices=[],callActive=false,resumeTimer=null,restartCount=0;
  let lastReply='',currentUtterance=null,primeUtterance=null,ttsPrimed=false,speakSeq=0,speakingNow=false,activeUtteranceId=0,lastHeardKey='',lastHeardAt=0,lastAnswerKey='',lastAnswerAt=0;
 
  function loadVoices(){ if(TTS){ try{voices=speechSynthesis.getVoices()||[];}catch(e){voices=[];} } }
@@ -764,7 +764,7 @@ requestAnimationFrame(frame);
   listening=on;btn.classList.toggle('listening',on);
   btn.setAttribute('aria-pressed',on?'true':'false');
   btn.setAttribute('aria-label',on?'Stop listening':'Tap to talk to Nexus');
-  label.textContent=on?'Listening… speak now, tap to stop':'Tap to talk';
+  label.textContent=on?'In call · listening… tap mic to end call':(callActive?'In call · tap mic to end call':'Tap to talk');
   if(note!==undefined)transcript.textContent=note;
  }
  function pickVoice(){
@@ -836,13 +836,13 @@ requestAnimationFrame(frame);
    u.onstart=()=>{if(seq!==activeUtteranceId)return;started=true;speakingNow=true;btn.classList.add('speaking');label.textContent='Nexus speaking…';
     setTtsStatus('🔊 Nexus speaking…');setState('SPEAKING','Nexus reply');log('Nexus speaking (attempt '+attempt+')');};
    u.onend=()=>{if(seq!==activeUtteranceId)return;settled=true;speakingNow=false;currentUtterance=null;btn.classList.remove('speaking');label.textContent='Tap to talk';
-    setTtsStatus('');showHearButton(false);setState('IDLE');log('Nexus finished speaking → IDLE');};
+    setTtsStatus('');showHearButton(false);setState(callActive?'LISTENING':'IDLE');log('Nexus finished speaking → '+(callActive?'resume listening (call open)':'IDLE'));scheduleResume(650);};
    u.onerror=e=>{
     if(seq!==activeUtteranceId)return;
     settled=true;speakingNow=false;btn.classList.remove('speaking');label.textContent='Tap to talk';
     const err=(e&&e.error)||'unknown';log('TTS error attempt '+attempt+': '+err);
     if(!started&&attempt<2&&seq===speakSeq){speakingNow=true;setTtsStatus('Voice retry…');setTimeout(trySpeak,350);return;}
-    setState('IDLE');setTtsStatus('Voice blocked ('+err+') — tap 🔊 Hear reply.');
+    setState(callActive?'LISTENING':'IDLE');setTtsStatus('Voice blocked ('+err+') — tap 🔊 Hear reply.');scheduleResume(900);
     showHearButton(true);showFallback(false);
    };
    setState('SPEAKING','Nexus reply');btn.classList.add('speaking');label.textContent='Nexus speaking…';
@@ -855,7 +855,7 @@ requestAnimationFrame(frame);
     if(speechSynthesis.speaking||speechSynthesis.pending)return;
     if(attempt<2){log('TTS no-start watchdog → retry once');setTtsStatus('Voice retry…');trySpeak();}
     else{speakingNow=false;btn.classList.remove('speaking');label.textContent='Tap to talk';setState('IDLE');
-     setTtsStatus('Voice did not start — tap 🔊 Hear reply.');showHearButton(true);}
+     setTtsStatus('Voice did not start — tap 🔊 Hear reply.');showHearButton(true);scheduleResume(900);}
    },1400);
   };
   trySpeak();
@@ -893,10 +893,11 @@ requestAnimationFrame(frame);
   if(current==='LISTENING')setState('IDLE');
   log('Mic stopped → IDLE');
  }
- function failMic(message){
+ function failMic(message,keepCall){
   hadError=true;stopRecognition();setListening(false,message);
   if(current==='LISTENING')setState('IDLE');
   showFallback(true);log('Mic fallback: '+message);
+  if(keepCall&&callActive)scheduleResume(1200);else if(!keepCall)callActive=false;
  }
  function cancelCurrentSpeech(){
   speakSeq++;activeUtteranceId=speakSeq;speakingNow=false;currentUtterance=null;
@@ -904,15 +905,33 @@ requestAnimationFrame(frame);
   btn.classList.remove('speaking');label.textContent='Tap to talk';setTtsStatus('');showHearButton(false);
   log('Mic tap cancelled current Nexus speech');
  }
- function startMic(){
+ function scheduleResume(delay){
+  if(!callActive||speakingNow||listening)return;
+  clearTimeout(resumeTimer);
+  resumeTimer=setTimeout(()=>{if(callActive&&!speakingNow&&!listening)startRecognition();},delay||650);
+ }
+ function endCall(note){
+  callActive=false;clearTimeout(resumeTimer);stopRecognition();
   if(speakingNow)cancelCurrentSpeech();
+  setListening(false,note||'Call ended. Tap mic to start a new conversation.');
+  setState('IDLE');log('Call ended by Edward → mic closed, IDLE');
+ }
+ function startMic(){
+  if(callActive){endCall();return;}
+  callActive=true;restartCount=0;
+  log('Call started — mic stays open until Edward ends call');
+  startRecognition();
+ }
+ function startRecognition(){
+  if(!callActive)return;
+  if(speakingNow){scheduleResume(650);return;}
   if(window.__cancelDemo)window.__cancelDemo();
   primeTTS(); /* unlock TTS inside this tap gesture; never cancel before speak */
-  btn.classList.remove('speaking');responseEl.classList.remove('show');responseEl.textContent='';setTtsStatus('');showHearButton(false);
+  btn.classList.remove('speaking');setTtsStatus('');showHearButton(false);
   gotFinal=false;hadError=false;
   if(!SR){
    setListening(false,'Speech recognition is not supported in this browser. Type below — Nexus will still reply out loud.');
-   showFallback(true);setState('WAITING_FOR_INPUT','Type to Nexus');
+   callActive=false;showFallback(true);setState('WAITING_FOR_INPUT','Type to Nexus');
    log('Mic unsupported → type fallback');return;
   }
   if(!window.isSecureContext){
@@ -934,7 +953,7 @@ requestAnimationFrame(frame);
     const heardKey=finalText.trim().toLowerCase(),nowMs=Date.now();
     if(heardKey===lastHeardKey&&nowMs-lastHeardAt<5000){log('Final transcript dedupe: ignored repeat');return;}
     lastHeardKey=heardKey;lastHeardAt=nowMs;
-    gotFinal=true;const heard=finalText.trim();
+    gotFinal=true;restartCount=0;const heard=finalText.trim();
     stopRecognition();setListening(false,'“'+heard+'”');
     log('Mic heard: '+heard);
     answer(heard);
@@ -951,11 +970,17 @@ requestAnimationFrame(frame);
     'no-speech':'I did not hear anything. Tap mic and speak closer — or type below.',
     'language-not-supported':'That language is not supported for recognition here. Type below instead.'
    };
-   failMic(messages[err]||('Recognition error: '+err+'. Type below — Nexus will reply out loud.'));
+   failMic(messages[err]||('Recognition error: '+err+'. Type below — Nexus will reply out loud.'),err==='no-speech'||err==='network');
   };
   rec.onend=()=>{
    rec=null;
-   if(listening&&!gotFinal&&!hadError){
+   if(callActive&&!speakingNow&&!gotFinal&&!hadError){
+    listening=false;btn.classList.remove('listening');
+    label.textContent='In call · listening… tap mic to end call';
+    if(++restartCount<40)scheduleResume(450);
+    else{endCall('Call paused after long silence. Tap mic to start again.');}
+    log('Recognition ended → auto-resume (call still open)');
+   }else if(listening&&!gotFinal&&!hadError){
     setListening(false,'I did not hear anything. Tap mic and speak again — or type below.');
     if(current==='LISTENING')setState('IDLE');
     showFallback(false);log('Mic ended with no speech');
@@ -966,8 +991,7 @@ requestAnimationFrame(frame);
  }
  btn.addEventListener('click',e=>{
   e.preventDefault();e.stopPropagation();
-  if(listening)stopMic(transcript.textContent);
-  else startMic();
+  startMic(); /* tap = start call / tap again = end call */
  });
  typeToggle.addEventListener('click',()=>{
   const open=fallback.classList.toggle('show');
@@ -987,7 +1011,7 @@ requestAnimationFrame(frame);
   /* Direct user gesture: prime + speak the shown reply. */
   if(lastReply)speakResponse(lastReply,true,true);
  });
- window.Nexus.mic={start:startMic,stop:()=>stopMic(transcript.textContent),
+ window.Nexus.mic={start:startMic,stop:()=>endCall(),endCall,isCallActive:()=>callActive,
   isListening:()=>listening,answer,speak:speakResponse,
   recognitionSupported:!!SR,ttsSupported:TTS,prime:primeTTS,hear:()=>{if(lastReply)speakResponse(lastReply,true,true);}};
  log('Mic ready · recognition '+(SR?'supported':'unsupported — type fallback')+' · voice '+(TTS?'supported':'unsupported'));

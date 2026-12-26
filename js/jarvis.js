@@ -161,7 +161,7 @@ const AGENT_PIPELINES={
  "Claude":["Intake","Audit","Payroll Check","Findings","Respond"]};
 function assignAgent(q){q=q.toLowerCase();
  if(/payroll check|payroll audit|verify payroll|claude|independent audit|audit findings/.test(q))return"Claude";
- if(/research|trend|competitor|community|dm lead|inbox|channel metrics/.test(q))return"REM";
+ if(/research|trend|competitor|community|dm lead|inbox|channel metrics|content manager|graphic quality|ugly|upload audit|video audit/.test(q))return"REM";
  if(/voice|grok|central metrics|metrics sync|payroll coord|director decision|handback/.test(q))return"Director";
  if(/staging|dashboard|bug|fix|code|deploy|backend|login|api/.test(q))return"KuyzMacz";
  if(/coordina|assign|qa review|schedule proof|edward lane|gadget|bahay|talyer|regalo/.test(q))return"Director Muse";
@@ -182,7 +182,7 @@ function createTicket(command,source="command",opts={}){
   const dup=tickets.find(t=>cleanTicketCommand(t.command).toLowerCase()===clean.toLowerCase()&&Date.now()-(t.createdMs||0)<60000);
   if(dup)return dup;
   const agent=AGENT_PIPELINES[opts.agent]?opts.agent:assignAgent(clean);
-  const t={id:nextTicketCode(),command:clean,lane:opts.lane||detectLane(clean),agent,priority:["P0","P1","P2"].includes(opts.priority)?opts.priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),createdMs:Date.now(),response:"",history:[{status:"open",note:`Created via ${source}; assigned ${agent}; pipeline ${(AGENT_PIPELINES[agent]||[]).join(" → ")}`,time:nowPH()}]};
+  const t={id:nextTicketCode(),command:clean,lane:opts.lane||detectLane(clean),agent,priority:["P0","P1","P2"].includes(opts.priority)?opts.priority:detectPriority(clean),status:"open",gate:approvalGate(clean),source,created:nowPH(),createdMs:Date.now(),createdBy:"Edward via Cadlum AI",completedBy:"",updatedAt:nowPH(),dispatch:"Brain queue auto-dispatch to "+agent,response:"",history:[{status:"open",note:`Created via ${source}; assigned ${agent}; pipeline ${(AGENT_PIPELINES[agent]||[]).join(" → ")}`,time:nowPH()}]};
   t.brainSync="pending";tickets.unshift(t);tickets=tickets.slice(0,100);saveTickets();
   t.brainPromise=submitTicketToBrain(t); return t;
 }
@@ -210,7 +210,7 @@ async function submitTicketToBrain(t){
     return {ok:r.ok,...d};
   }catch(e){t.brainSync="export fallback (network)";saveTickets();return {ok:false,fallback:true};}
 }
-const TICKET_STATUS_LABEL={open:"open",checking:"in progress",responded:"responded",done:"resolved",blocked:"blocked"};
+const TICKET_STATUS_LABEL={open:"open",checking:"in progress",responded:"responded",done:"resolved",blocked:"blocked",void:"void"};
 /* Actual callable tool backend for Grok realtime get_ticket_status. Brain first, local fallback. */
 async function getTicketStatusTool(args={}){
   const id=String(args.ticket_id||args.id||"").toUpperCase().match(/CI\d{5,}/)?.[0]||"";
@@ -253,7 +253,7 @@ async function listTicketsTool(args={}){
 let ticketNotifications=[];try{ticketNotifications=JSON.parse(localStorage.getItem("cadlumTicketNotifications")||"[]")}catch(e){}
 function saveTicketNotifications(){try{localStorage.setItem("cadlumTicketNotifications",JSON.stringify(ticketNotifications.slice(0,30)))}catch(e){}}
 function notifyTicket(t,note){ticketNotifications.unshift({id:t.id,status:t.status,agent:t.agent,note:note||t.response||"",time:nowPH(),seen:false});saveTicketNotifications();}
-const STATUS_ALIASES={open:"open",checking:"checking","in progress":"checking",in_progress:"checking",responded:"responded",done:"done",resolved:"done",closed:"done",blocked:"blocked",blocker:"blocked"};
+const STATUS_ALIASES={open:"open",checking:"checking","in progress":"checking",in_progress:"checking",responded:"responded",done:"done",resolved:"done",closed:"done",blocked:"blocked",blocker:"blocked",void:"void",voided:"void",retract:"void",retracted:"void"};
 /* Actual callable tool: update_ticket_status. Agents/Edward report finished/blocker; Brain updated, blocker routed to assigned agent. */
 async function updateTicketTool(args={}){
   const id=String(args.ticket_id||args.id||"").toUpperCase().match(/CI\d{5,}/)?.[0]||"";
@@ -263,7 +263,7 @@ async function updateTicketTool(args={}){
   if(!t){const cur=await getTicketStatusTool({ticket_id:id});
     t={id,command:cur.command||args.command||"(Brain ticket)",lane:args.lane||detectLane(cur.command||""),agent:args.agent||cur.assigned_agent||assignAgent(cur.command||""),priority:cur.priority||"P2",status:"open",gate:approvalGate(cur.command||""),source:"Brain",created:nowPH(),createdMs:Date.now(),response:"",history:[]};
     tickets.unshift(t);}
-  const prev=t.status; t.status=status;
+  const prev=t.status; t.status=status; t.updatedAt=nowPH(); if(status==="done")t.completedBy=args.completed_by||t.agent; if(status==="void"&&!String(args.blocker||args.response||args.note||"").trim())return {ok:false,error:"void requires reason; never delete tickets"};
   if(args.agent&&AGENT_PIPELINES[args.agent])t.agent=args.agent;
   const note=String(args.blocker||args.response||args.note||"").slice(0,1000);
   if(note)t.response=(status==="blocked"?"BLOCKER for "+t.agent+": ":"")+note;

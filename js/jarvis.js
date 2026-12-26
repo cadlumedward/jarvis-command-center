@@ -3,6 +3,12 @@ const S = window.CADLUM_SNAPSHOT || window.JARVIS_SNAPSHOT;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let liveBlockers=null; /* CI00047: live Brain blocked tickets, replaces stale snapshot blockers */
+async function refreshLiveBlockers(){const cfg=window.CADLUM_CONFIG||{};if(!cfg.grokWorkerUrl)return;
+ try{const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tickets/events");const d=await r.json().catch(()=>({}));
+  if(r.ok&&d.ok&&Array.isArray(d.events)){liveBlockers=d.events.filter(e=>String(e.status).toLowerCase()==="blocked")
+   .map(e=>`${e.ticket_id||e.id} (${e.agent||e.assigned_agent||"unassigned"}): ${String(e.response||e.command||"blocked").slice(0,220)}`);
+   if(openTab==="overview"||openTab==="brain")showTabRefresh(openTab);}}catch(e){}}
 const esc = v => String(v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* ---------- galaxy canvas: capped DPR, low particle count, pauses when hidden/panel open ---------- */
@@ -369,7 +375,7 @@ const VIEWS = {
       ${card(S.credits.remRemainingPct+"%","REM credits remaining","reset "+S.credits.reset)}
       ${card(S.lanes.rem.approved+S.lanes.edward.approved,"Approved videos","Edward "+S.lanes.edward.approved+" · REM "+S.lanes.rem.approved)}
       ${card(S.lanes.rem.pending+S.lanes.edward.pending,"Pending audit","next 5:00 AM / 11:30 PM PH")}
-      ${card(S.blockers.length,"Open blockers","see Brain tab")}
+      ${card(liveBlockers?liveBlockers.length:S.blockers.length,"Open blockers (live Brain)","see Brain tab")}
     </div>
     ${sec("Lanes")}
     ${table(["Lane","Goal","Uploads","Approved","Pending"],
@@ -459,7 +465,7 @@ const VIEWS = {
 
   brain: () => `
     ${sec("Blockers")}
-    ${S.blockers.map(b=>`<div class="card reveal" style="margin:8px 0"><span class="warn">⚠</span> ${esc(b)}</div>`).join("")}
+    ${(liveBlockers||S.blockers).map(b=>`<div class="card reveal" style="margin:8px 0"><span class="warn">⚠</span> ${esc(b)}</div>`).join("")}
     ${sec("Brain + dashboards")}
     <div class="reveal">
       <a class="linkBtn" href="${S.brain.root}" target="_blank" rel="noopener">Drive Brain — system of record ↗</a>
@@ -573,7 +579,7 @@ function answer(raw){
   if(q.includes("next post") || q.includes("posting") || q.includes("schedule"))
     return {tab:"channels", text:"Dec 26 Slot #1 9:30 AM: Kusina Egg Whisk, Beauty Simple Refreshing, Pet Wassupet. Slot #2 12:30 PM, Pet hold."};
   if(q.includes("blocker"))
-    return {tab:"brain", text:S.blockers.join(" · ")};
+    return {tab:"brain", text:(liveBlockers||S.blockers).join(" · ")||"No blocked tickets in live Brain."};
   if(q.includes("credit") || q.includes("agent"))
     return {tab:"agents", text:`REM credits ${S.credits.remRemainingPct}% remaining, reset ${S.credits.reset}. Director handback ${S.credits.grokHandback}.`};
   if(q.includes("staff"))
@@ -581,7 +587,7 @@ function answer(raw){
   if(q.includes("brain"))
     return {tab:"brain", text:"Brain tab open — Drive Brain, dashboards, blockers."};
   if(q.includes("overview") || q.includes("status"))
-    return {tab:"overview", text:`676 approved videos total, 1 pending audit, ${S.blockers.length} blockers, REM credits ${S.credits.remRemainingPct}%.`};
+    return {tab:"overview", text:`676 approved videos total, 1 pending audit, ${liveBlockers?liveBlockers.length:S.blockers.length} blockers, REM credits ${S.credits.remRemainingPct}%.`};
   if(q.includes("home") || q.includes("close"))
     return {tab:null, text:"Home."};
   if(/\b(hi|hello|hey|kumusta|kamusta|good morning|good afternoon|good evening)\b/.test(q))
@@ -744,6 +750,7 @@ window.Cadlum = {badges:()=>({...tabBadges}), bumpBadge, answer, isExplicitTicke
   copyTickets:async()=>{try{await navigator.clipboard.writeText(ticketMarkdown());}catch(e){}},
   showTab, closePanel, runTrace, send, traceLog:()=>traceLog,
   traceFail:traceVoiceFail, clearTrace:()=>{ traceLog=[]; try{localStorage.removeItem("cadlumTraceLog");}catch(e){} if(openTab==="trace") showTabRefresh("trace"); }};
+refreshLiveBlockers(); setInterval(refreshLiveBlockers,60000);
 $("#traceStrip").onclick = () => { if(openTab!=="trace") showTab("trace"); };
 $("#micBtn").onclick = () => {
   RobotFx.wake();

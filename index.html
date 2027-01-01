@@ -890,7 +890,7 @@ requestAnimationFrame(frame);
   };
   trySpeak();
  }
- function nexusReply(raw){
+ window.nexusReply=function nexusReply(raw){
   const q=(raw||'').trim(),low=q.toLowerCase();
   if(!q)return 'I did not catch that, Edward. Please say it again, or type it below.';
   if(/\b(hi|hello|hey|kamusta|kumusta|musta)\b/.test(low))
@@ -914,6 +914,12 @@ requestAnimationFrame(frame);
  function answer(raw){
   const text=(raw||'').trim();
   if(text)transcript.textContent='“'+text+'”';
+  if(window.CadlumVoice&&CadlumVoice.sendText){
+   CadlumVoice.sendText(text).then(ok=>{
+    if(!ok){showResponse('Offline mode');speakResponse(nexusReply(text));}
+   });
+   return;
+  }
   speakResponse(nexusReply(text));
  }
  function stopRecognition(){
@@ -955,6 +961,12 @@ requestAnimationFrame(frame);
   setState('IDLE');log('Call ended by Edward → mic closed, IDLE');
  }
  function startMic(){
+  if(window.CadlumVoice&&CadlumVoice.toggleMic){
+   if(callActive){callActive=false;CadlumVoice.toggleMic();setListening(false,'Call ended. Tap mic to start a new conversation.');return;}
+   callActive=true;setListening(true,'Connecting to Grok…');
+   CadlumVoice.toggleMic();
+   return;
+  }
   if(speakingNow){cancelCurrentSpeech();transcript.textContent='Stopped. Listening again…';setState(callActive?'LISTENING':'IDLE');scheduleResume(1500);return;}
   if(callActive){endCall();return;}
   callActive=true;restartCount=0;
@@ -1212,6 +1224,31 @@ input.addEventListener('change',async()=>{
   else if(e.key==='Escape'&&open){open=false;apply(open,true)}
  });
  window.NexusTabs={open:()=>{open=true;apply(open,true)},close:()=>{open=false;apply(open,true)},toggle:()=>{open=!open;apply(open,true)},isOpen:()=>open};
+})();
+</script>
+<script src="data/config.js?v=3"></script>
+<script src="js/grok-voice.js?v=30"></script>
+<script>
+(function(){
+  const responseEl=document.getElementById("micResponse");
+  const transcript=document.getElementById("micTranscript");
+  window.Cadlum=window.Cadlum||{};
+  window.Cadlum.runTrace=function(text){
+    if(transcript) transcript.textContent="“"+text+"”";
+    if(responseEl){ responseEl.textContent="Offline mode. "+(window.nexusReply?window.nexusReply(text):text); responseEl.classList.add("show"); }
+  };
+  const answer=window.answer;
+  window.answer=function(raw){
+    const text=(raw||"").trim();
+    if(transcript&&text) transcript.textContent="“"+text+"”";
+    if(window.CadlumVoice&&CadlumVoice.sendText){
+      CadlumVoice.sendText(text).then(function(ok){
+        if(!ok&&responseEl){ responseEl.textContent="Offline mode. "+(window.nexusReply?window.nexusReply(text):text); responseEl.classList.add("show"); }
+      });
+      return;
+    }
+    if(answer) answer(raw);
+  };
 })();
 </script>
 <!-- Nexus V3: v1 setup/dashboard/tabs/API/states + original robot full-bleed, actual circuit pixel-mask flow, no box, main zero state buttons -->

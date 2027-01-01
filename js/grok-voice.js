@@ -21,7 +21,7 @@
     if(proc){try{proc.disconnect();}catch(e){}proc=null;}
     if(srcNode){try{srcNode.disconnect();}catch(e){}srcNode=null;}
     if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
-    const box=$("#answer"); if(box){box.hidden=false;box.textContent="CAD Nexus voice credits unavailable — browser voice fallback on. Mic stays on, tap mic to stop.";}
+    const box=$("#answer")||$("#micResponse"); if(box){box.hidden=false;box.textContent="Offline mode. Grok live is unavailable, browser voice fallback on.";box.classList.add("show");}
     fallbackListen(reason||"credits unavailable",true);
   }
   let lastAssistantText="", lastAssistantAt=0, pendingResponseText="", pendingFollowup=false;
@@ -35,16 +35,20 @@
   function setState(kind,label){
     document.body.dataset.voice = kind;
     if(mic){
-      mic.className = kind;
+      mic.classList.toggle("listening", kind==="listening"||kind==="connecting"||kind==="thinking");
+      mic.classList.toggle("speaking", kind==="speaking");
       mic.setAttribute("aria-pressed", String(["connecting","listening","thinking","speaking"].includes(kind)));
       mic.title = kind==="idle" ? "Talk to CAD Nexus" : "Stop CAD Nexus";
     }
+    const micLabel=document.getElementById("micLabel");
+    if(micLabel && label) micLabel.textContent=label;
     if(state) state.textContent = label;
     if(foot) foot.textContent = kind==="setup" ? "SETUP NEEDED" : kind==="idle" ? "ONLINE" : kind.toUpperCase();
   }
   function showHeard(text){
-    const box=$("#heard"); if(!box) return;
-    box.hidden=!text; box.textContent=text ? "“"+text+"”" : "";
+    const box=$("#heard")||$("#micTranscript"); if(!box) return;
+    if("hidden" in box) box.hidden=!text;
+    box.textContent=text ? "“"+text+"”" : "";
   }
   function idle(){ setTalk(0); setState("idle","Tap to talk to CAD Nexus"); }
   function setTalk(v){ document.documentElement.style.setProperty("--talk", Math.max(0,Math.min(1,v)).toFixed(2)); }
@@ -225,8 +229,8 @@
   const b64=buf=>{let s="";const b=new Uint8Array(buf);
     for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);};
   function playPCM16(base64){
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
-    const raw=atob(base64),n=raw.length>>1,buf=actx.createBuffer(1,n,24000),ch=buf.getChannelData(0);
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+    const raw=atob(base64),n=raw.length>>1,buf=actx.createBuffer(1,n,48000),ch=buf.getChannelData(0);
     for(let i=0;i<n;i++){let v=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);ch[i]=(v>32767?v-65536:v)/32768;}
     const src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);
     let sum=0;for(let i=0;i<n;i++)sum+=ch[i]*ch[i];
@@ -272,7 +276,7 @@
     const track=micStream&&micStream.getAudioTracks()[0];
     if(track&&track.readyState==="live"&&proc)return;
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
     if(actx.state==="suspended")await actx.resume();
     startMeter(micStream);
     if(srcNode){try{srcNode.disconnect();}catch(e){}}
@@ -286,8 +290,14 @@
         ws.send(JSON.stringify({type:"input_audio_buffer.append",audio:b64(new Int16Array(2400).buffer)}));
         return;
       }
-      const f=e.inputBuffer.getChannelData(0),pcm=new Int16Array(f.length);
-      for(let i=0;i<f.length;i++)pcm[i]=Math.max(-1,Math.min(1,f[i]))*32767;
+      const f=e.inputBuffer.getChannelData(0);
+      const ratio=(actx.sampleRate||48000)/48000;
+      const outLen=Math.max(1,Math.round(f.length/ratio));
+      const pcm=new Int16Array(outLen);
+      for(let i=0;i<outLen;i++){
+        const src=Math.min(f.length-1,Math.round(i*ratio));
+        pcm[i]=Math.max(-1,Math.min(1,f[src]))*32767;
+      }
       ws.send(JSON.stringify({type:"input_audio_buffer.append",audio:b64(pcm.buffer)}));
     };
     srcNode.connect(proc);
@@ -409,6 +419,7 @@
             description:"Get real provider credit balance/spend via server-side Worker: xAI prepaid balance, OpenAI/Anthropic month spend where admin keys configured, Muse unavailable honestly. Call when Edward asks credits/balance/quota/usage/spend.",
             parameters:{type:"object",properties:{provider:{type:"string",enum:["all","xai","openai","anthropic","muse"]}}}}],
           tool_choice:"auto",
+          audio:{input:{format:{type:"audio/pcm",rate:48000}},output:{format:{type:"audio/pcm",rate:48000}}},
           turn_detection:{type:"server_vad"}}}));
         connecting=false; reconnectDelay=800; tokenFails=0;
         try{ await ensureMic(); }catch(err){ /* mic stream survives reconnects */
@@ -475,7 +486,7 @@
         else if(m.type==="response.output_audio_transcript.done"||m.type==="response.audio_transcript.done"){
           if(m.transcript && !remember(seenTranscripts,(rid||"")+"|"+m.transcript)){
             lastAssistantText=m.transcript;lastAssistantAt=Date.now();
-            const box=$("#answer");if(box){box.hidden=false;box.textContent=m.transcript;}
+            const box=$("#answer")||$("#micResponse");if(box){box.hidden=false;box.textContent=m.transcript;box.classList.add("show");}
           }
         }
         else if((m.type==="conversation.item.input_audio_transcription.delta"||m.type==="input_audio_transcription.delta")&&(m.delta||m.transcript)){

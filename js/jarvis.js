@@ -165,22 +165,14 @@ function saveTickets(){try{localStorage.setItem("cadlumTickets",JSON.stringify(t
 })();
 function nextTicketCode(){return ticketCode(++ticketSeq);}
 function nowPH(){return new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",hour12:true});}
-function detectLane(q){q=q.toLowerCase();if(/rem|kusina|beauty|pet|yie/.test(q))return"REM";if(/edward|gadget|bahay|talyer|regalo|julius|irizze/.test(q))return"Edward";if(/staff|payroll|login|tester/.test(q))return"Staff";if(/post|channel|facebook|instagram|threads|shopee/.test(q))return"Channels";if(/cadlum|nexus|robot|voice|ticket|dashboard|brain/.test(q))return"CAD Nexus";return"Operations";}
+function detectLane(q){const route=window.AI_OFFICE_REGISTRY&&AI_OFFICE_REGISTRY.routeInstruction(q);if(route&&route.ok&&route.projectName)return route.projectName;if(route&&route.clarify)return"Needs clarification";return"AI Office";}
 const AGENT_PIPELINES={
  "REM":["Intake","Content / Tag QA","Schedule","Post / Measure","Respond"],
  "Director Muse":["Intake","Coordinate","QA Review","Approval Gate","Respond"],
  "KuyzMacz":["Intake","Audit / Reproduce","Staging Fix","Verify Live","Respond"],
  "Director":["Intake","Direct","Voice / Metrics / Payroll Coord","Sync","Respond"],
  "Claude":["Intake","Audit","Payroll Check","Findings","Respond"]};
-function assignAgent(q){q=q.toLowerCase();
- if(/payroll check|payroll audit|verify payroll|claude|independent audit|audit findings/.test(q))return"Claude";
- if(/research|trend|competitor|community|dm lead|inbox|channel metrics|content manager|graphic quality|ugly|upload audit|video audit/.test(q))return"REM";
- if(/voice|grok|central metrics|metrics sync|payroll coord|director decision|handback/.test(q))return"Director";
- if(/staging|dashboard|bug|fix|code|deploy|backend|login|api/.test(q))return"KuyzMacz";
- if(/coordina|assign|qa review|schedule proof|edward lane|gadget|bahay|talyer|regalo/.test(q))return"Director Muse";
- if(/rem|kusina|beauty|pet|yie|tag qa|tagging|posting|content|channel metrics|comment|dm/.test(q))return"REM";
- if(/audit|verify|check/.test(q))return"Claude";
- return"Director Muse";}
+function assignAgent(q){const route=window.AI_OFFICE_REGISTRY&&AI_OFFICE_REGISTRY.routeInstruction(q);if(route&&route.ok&&route.agent)return route.agent;return"Grok Bot";}
 function ticketStage(t){const stages=AGENT_PIPELINES[t.agent]||AGENT_PIPELINES["Director Muse"];
  return t.status==="blocked"?"Blocked":stages[{open:0,checking:1,responded:3,done:4}[t.status]??0];}
 function approvalGate(q){return /post|deploy|mark paid|payroll|role|delete|send|email|message|buy|pay |login|password/.test(q.toLowerCase())?"Edward approval required":"Read-only / prepare only";}

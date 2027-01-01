@@ -1,4 +1,4 @@
-/* CAD Nexus voice — Grok Live is the default voice. Browser voice is error/setup fallback only.
+/* Jarvis voice — Grok Live is the default voice. Browser voice is error/setup fallback only.
    xAI key stays server-side in Cloudflare Worker; no key in repo/browser. */
 (function(){
   const cfg = window.CADLUM_CONFIG || {};
@@ -38,7 +38,7 @@
       mic.classList.toggle("listening", kind==="listening"||kind==="connecting"||kind==="thinking");
       mic.classList.toggle("speaking", kind==="speaking");
       mic.setAttribute("aria-pressed", String(["connecting","listening","thinking","speaking"].includes(kind)));
-      mic.title = kind==="idle" ? "Talk to CAD Nexus" : "Stop CAD Nexus";
+      mic.title = kind==="idle" ? "Talk to Jarvis" : "Stop Jarvis";
     }
     const micLabel=document.getElementById("micLabel");
     if(micLabel && label) micLabel.textContent=label;
@@ -50,7 +50,7 @@
     if("hidden" in box) box.hidden=!text;
     box.textContent=text ? "“"+text+"”" : "";
   }
-  function idle(){ setTalk(0); setState("idle","Tap to talk to CAD Nexus"); }
+  function idle(){ setTalk(0); setState("idle","Tap to talk to Jarvis"); }
   function setTalk(v){ document.documentElement.style.setProperty("--talk", Math.max(0,Math.min(1,v)).toFixed(2)); }
   function stopTalkSim(){ clearInterval(talkTimer); talkTimer=0; if(talkRaf)cancelAnimationFrame(talkRaf); talkRaf=0; setTalk(0); }
   function talkSim(text){ /* fallback syllable timing: vowels open, consonants close */
@@ -100,22 +100,24 @@
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text);
     const done=()=>{ stopTalkSim(); if(onDone)onDone(); else if(converse)resumeListening(); else idle(); };
-    u.onstart=()=>{setState("speaking","CAD Nexus speaking");talkSim(text);};
+    u.onstart=()=>{setState("speaking","Jarvis speaking");talkSim(text);};
     u.onend=done; u.onerror=done;
     speechSynthesis.speak(u);
   }
   async function speak(text,onDone){
     if(!cfg.grokWorkerUrl) return browserSpeak(text,onDone);
     try{
-      setState("thinking","CAD Nexus thinking…");
+      setState("thinking","Jarvis thinking…");
+      const headers={"Content-Type":"application/json"};
+      try{const tok=localStorage.getItem("jarvisOwnerToken")||"";if(tok){headers["X-Cadlum-Owner-Token"]=tok;headers["X-Cadlum-Ticket-Token"]=tok;}}catch(e){}
       const r=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/tts",{
-        method:"POST",headers:{"Content-Type":"application/json"},
+        method:"POST",headers:headers,
         body:JSON.stringify({text:text.slice(0,2000),voice_id:cfg.grokVoiceId||"eve",language:"en"})});
       if(!r.ok) throw new Error("tts "+r.status);
       const url=URL.createObjectURL(await r.blob());
       if(audio){audio.pause();URL.revokeObjectURL(audio.src);}
       audio=new Audio(url);
-      audio.onplay=()=>{setState("speaking","CAD Nexus speaking");
+      audio.onplay=()=>{setState("speaking","Jarvis speaking");
         try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
           const src=actx.createMediaElementSource(audio); src.connect(actx.destination); talkAnalyser(src);
         }catch(e){talkSim(text);}};
@@ -156,17 +158,17 @@
       if(answered) return; answered=true;
       cleanupFallback();
       if(text && window.Cadlum){
-        showHeard(text); setState("thinking","CAD Nexus thinking…");
+        showHeard(text); setState("thinking","Jarvis thinking…");
         const cmd=$("#cmd"); if(cmd) cmd.value=text;
         Cadlum.runTrace(text,"voice",true);
       }else if(converse){
         /* Silence is not stop: keep listening until Edward taps mic off. */
-        setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+        setState("listening","Listening… talk to Jarvis · tap mic to stop");
         setTimeout(()=>{ if(converse) fallbackListen(reason,true); },400);
       }else idle();
     };
-    r.onstart=()=>{ setState("listening","Listening… talk to CAD Nexus · tap mic to stop"); }; /* no silence timeout-off */
-    r.onaudiostart=()=>setState("listening","Listening… talk to CAD Nexus");
+    r.onstart=()=>{ setState("listening","Listening… talk to Jarvis · tap mic to stop"); }; /* no silence timeout-off */
+    r.onaudiostart=()=>setState("listening","Listening… talk to Jarvis");
     r.onspeechstart=()=>{ setState("listening","Hearing you…"); armSilence(6000); };
     r.onresult=e=>{
       interimText="";
@@ -214,10 +216,10 @@
   function resumeListening(){
     if(!converse && !liveWanted){ idle(); return; }
     if(lastFallback){
-      setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+      setState("listening","Listening… talk to Jarvis · tap mic to stop");
       setTimeout(()=>{ if(converse) fallbackListen("resume",true); },450);
     }else if(ws&&ws.readyState===1){
-      setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+      setState("listening","Listening… talk to Jarvis · tap mic to stop");
     }else if(liveWanted) scheduleReconnect(300);
     else idle();
   }
@@ -311,7 +313,7 @@
       /* Response/audio done never arrived: reopen mic instead of appearing off. */
       responseActive=false;activeResponseId=null;micGateUntil=0;
       try{ws.send(JSON.stringify({type:"input_audio_buffer.clear"}));}catch(e){}
-      setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+      setState("listening","Listening… talk to Jarvis · tap mic to stop");
     },ms);
   }
   function sendRealtimeText(text){
@@ -321,7 +323,7 @@
     ws.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",
       content:[{type:"input_text",text}]}}));
     ws.send(JSON.stringify({type:"response.create"}));
-    setState("thinking","CAD Nexus thinking…");
+    setState("thinking","Jarvis thinking…");
     return true;
   }
   async function handleFunctionCall(m){
@@ -329,7 +331,16 @@
     let output={ok:false,error:"unknown tool"};
     try{
       const a=JSON.parse(m.arguments||"{}");
-      if(m.name==="open_tab"){ if(window.Cadlum&&a.tab)Cadlum.showTab(a.tab); output={ok:true,tab:a.tab}; }
+      if(m.name==="open_tab"){
+        const tabs=["main","posting","goals","reports","staff","tickets","pages","platforms","projects","agents"];
+        if(!a.tab||tabs.indexOf(a.tab)<0) output={ok:false,error:"unknown tab"};
+        else if(typeof window.NexusShowTab!=="function") output={ok:false,error:"tab handler unavailable"};
+        else { window.NexusShowTab(a.tab); output={ok:true,tab:a.tab}; }
+      }
+      else if(m.name==="lookup_project"){
+        const reg=window.AI_OFFICE_REGISTRY; const hits=reg?reg.projectsIn(a.query||""):[];
+        output=hits.length===1?{ok:true,project:hits[0]}:hits.length>1?{ok:false,clarify:true,projects:hits.map(p=>p.name)}:{ok:false,error:"no registered project"};
+      }
       else if(m.name==="list_tickets"){
         if(!window.Cadlum||!Cadlum.listTicketsTool)throw new Error("ticket list tool unavailable");
         output=await Cadlum.listTicketsTool(a);
@@ -367,13 +378,15 @@
   async function startLive(){
     if(ws&&(ws.readyState===0||ws.readyState===1))return true;
     if(connecting)return true;
-    if(!cfg.grokWorkerUrl){ setState("setup","CAD Nexus setup needed"); return false; }
+    if(!cfg.grokWorkerUrl){ setState("setup","Jarvis setup needed"); return false; }
     liveWanted=true; converse=true; lastFallback=false;
     connecting=true; connectStartedAt=Date.now(); startWatchdog();
-    setState("connecting",tokenFails?"Reconnecting… mic stays on":"Connecting to CAD Nexus…");
+    setState("connecting",tokenFails?"Reconnecting… mic stays on":"Connecting to Jarvis…");
     try{
       /* Fresh ephemeral token on every connect = token refresh on reconnect. */
-      const tr=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/realtime/token",{method:"POST"});
+      const tokenHeaders={};
+      try{const tok=localStorage.getItem("jarvisOwnerToken")||"";if(tok){tokenHeaders["X-Cadlum-Owner-Token"]=tok;tokenHeaders["X-Cadlum-Ticket-Token"]=tok;}}catch(e){}
+      const tr=await fetch(cfg.grokWorkerUrl.replace(/\/$/,"")+"/realtime/token",{method:"POST",headers:tokenHeaders});
       if(!tr.ok)throw new Error("token "+tr.status);
       const tok=await tr.json(),secret=tok.value||(tok.client_secret&&tok.client_secret.value);
       if(!secret)throw new Error("no token");
@@ -381,21 +394,27 @@
         ["xai-client-secret."+secret]);
       ws.onopen=async()=>{
         const S=window.CADLUM_SNAPSHOT||{};
+        const REG=window.AI_OFFICE_REGISTRY||{PROJECTS:[],AGENTS:[]};
+        const context={asOf:S.asOf,goal:S.goal,payroll:S.payroll,blockers:S.blockers,schedule:S.schedule,tagging:S.posting&&S.posting.tagging,
+          projects:(REG.PROJECTS||[]).map(p=>({id:p.id,name:p.name,owner:p.owner,status:p.status})),
+          agents:(REG.AGENTS||[]).map(a=>({name:a.name,handle:a.handle,role:a.role}))};
         ws.send(JSON.stringify({type:"session.update",session:{
           voice:cfg.grokVoiceId||"eve",
-          instructions:"You are CAD Nexus, Edward Cadlum's command center. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
-            JSON.stringify({lanes:S.lanes,blockers:S.blockers,schedule:S.schedule}).slice(0,3500)+
-            " Use open_tab for payroll/funnels/staff/channels/agents/tickets/trace/brain/overview. You have an actual create_ticket function tool. Whenever Edward verbally instructs you to create/flag/open a ticket, make a task, or assign work to an agent, you MUST call create_ticket with the task command (choose agent/priority if clear) instead of only saying you will. Never claim a ticket exists until create_ticket returns its ticket_id; then acknowledge naturally in one short sentence with the ID and assigned agent, and keep conversing. When Edward asks ticket list, rundown, summary, all/open tickets, or what tickets exist, you MUST call list_tickets and voice back the returned summary; never guess. When Edward asks status/progress of a CI ticket, you MUST call get_ticket_status with its ticket_id and voice back the returned status; never guess status. When Edward or an agent reports a ticket finished, resolved, in progress, or blocked (with blocker), you MUST call update_ticket_status; blockers route to assigned agent and Edward is notified. At session start, if ticket update notifications are provided, briefly tell Edward finished/blocked updates first. When Edward asks credits, balance, quota, usage or spend, you MUST call get_credit_balance and voice back only returned numbers, honestly saying unavailable providers. Routing: REM=research/content/Content Manager QA/tag/posting/community/metrics/upload audit; KuyzMacz=dashboard/staging/code fix/deploy; Claude=independent/payroll audit; Director Muse=coordination/Edward lane/QA approval; Director=central metrics/payroll coordination/handback. Omit agent to auto-route by skill unless Edward names one. Ticket lifecycle: never delete incorrect tickets; void with mandatory reason. For any CI ID, get_ticket_status live Brain first before memory/cache; after update, read back status before claiming synced. Creator, assigned agent, completer, response and timestamps must be voiced when asked. Normal questions/conversation: answer directly, do NOT call create_ticket and do not mention tickets. Do not read a canned ticket script. Never repeat a sentence. Yes, voice is Grok behind CAD Nexus label. Never mark payroll paid or change data.",
-          tools:[{type:"function",name:"open_tab",description:"Open a CAD Nexus tab",
+          instructions:"You are Jarvis, the AI Office command center for Edward Cadlum. Cover only the registered projects. Load facts only from this Muse Brain context. State the data date. Say UNVERIFIED when a value is missing. Converse naturally, short and clear. Match Edward's language, light Taglish if he uses it. Context: "+
+            JSON.stringify(context)+
+            " Standing rules: free-only, stop on warnings, never delete tickets or files, Mark Paid by Edward only. Tagging: native Shopee tag only, exact product match, full title and same Shopee item ID, no close variants. Use open_tab only for main, posting, goals, reports, staff, tickets, pages, platforms, projects, agents. If an instruction names two projects, ask which one. If the project is unclear, ask. create_ticket only when Edward explicitly asks to create or assign a task. Pass project from the registry. Never claim a ticket exists until create_ticket returns created and a ticket_id. list_tickets, get_ticket_status, and update_ticket_status must use the tools. Void needs a reason. Director is Grok Bot. Muse #1 kuysmacz owns Edward Budol Pages, personal brand, Rental, Ayessa, Same Paycheck, and Kwento. Muse #2 appleogo01 owns Yie Ang / REM. Muse #3 is REM staff supply. Claude #1 code audit, Claude #2 payroll audit, Claude #3 pre-post audit. Director Muse is a legacy alias; send new unassigned work to Grok Bot. Rich Mindset Daily stays with Grok Bot until the publishing desk is confirmed. Normal questions: answer directly and do not create a ticket. Never repeat a sentence.",
+          tools:[{type:"function",name:"open_tab",description:"Open a Jarvis AI Office tab",
             parameters:{type:"object",properties:{tab:{type:"string",
-              enum:["overview","funnels","staff","channels","agents","tickets","trace","brain"]}},required:["tab"]}},
+              enum:["main","posting","goals","reports","staff","tickets","pages","platforms","projects","agents"]}},required:["tab"]}},
+           {type:"function",name:"lookup_project",description:"Look up one registered AI Office project by name.",
+            parameters:{type:"object",properties:{query:{type:"string"}},required:["query"]}},
            {type:"function",name:"create_ticket",
-            description:"Create a real Cadlum CI ticket in the Brain queue and assign it to the right AI agent. Call ONLY when Edward explicitly instructs creating/flagging a ticket or task, or assigning work. Never call for normal conversation or questions.",
+            description:"Create a real CI ticket in Muse Brain. Call ONLY when Edward explicitly instructs creating a ticket or assigning work. If two projects are named, do not create; ask.",
             parameters:{type:"object",properties:{
               command:{type:"string",description:"The exact task Edward instructed, concise and complete"},
-              agent:{type:"string",enum:["REM","Director Muse","KuyzMacz","Director","Claude"],description:"Assigned AI agent if clear; omit to auto-route"},
-              priority:{type:"string",enum:["P0","P1","P2"]},
-              lane:{type:"string",enum:["REM","Edward","Staff","Channels","CAD Nexus","Operations"]}},
+              project:{type:"string",description:"Registry project id, such as budol, rem, rental, mindset, ayessa, paycheck, kwento, personal"},
+              agent:{type:"string",description:"Assigned agent if Edward named one and that agent is allowed on the project"},
+              priority:{type:"string",enum:["P0","P1","P2"]}},
              required:["command"]}},
            {type:"function",name:"list_tickets",
             description:"List Cadlum CI tickets from Brain with summary counts and rundown. Call when Edward asks all/open tickets, ticket list, rundown, or summary.",
@@ -425,7 +444,7 @@
         try{ await ensureMic(); }catch(err){ /* mic stream survives reconnects */
           liveWanted=false; converse=false; teardownSocket();
           setState("setup","Allow microphone in site settings"); return; }
-        setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+        setState("listening","Listening… talk to Jarvis · tap mic to stop");
         const notes=(window.Cadlum&&Cadlum.ticketNotifications?Cadlum.ticketNotifications():[]).filter(n=>!n.seen).slice(0,5);
         if(notes.length){notes.forEach(n=>n.seen=true);try{localStorage.setItem("cadlumTicketNotifications",JSON.stringify(Cadlum.ticketNotifications()));}catch(e){}
           sendRealtimeText("Ticket updates for Edward: "+notes.map(n=>`${n.id} ${n.status}, ${n.agent}${n.note?", "+n.note:""}`).join("; ")+". Briefly tell Edward these finished/blocked updates, then listen.");}
@@ -442,13 +461,13 @@
             return;
           }
           responseActive=true; activeResponseId=rid||activeResponseId;
-          setState("thinking","CAD Nexus thinking…");
+          setState("thinking","Jarvis thinking…");
         }
         else if(m.type==="input_audio_buffer.speech_started"){
           if(!micGated())setState("listening","Listening…"); /* echo speech_started ignored while speaking */
         }
         else if(m.type==="input_audio_buffer.speech_stopped"){
-          if(!responseActive){setState("thinking","CAD Nexus thinking…");armStuckGuard(12000);}
+          if(!responseActive){setState("thinking","Jarvis thinking…");armStuckGuard(12000);}
         }
         else if(m.type==="response.output_audio.delta"||m.type==="response.audio.delta"){
           if(!m.delta)return;
@@ -460,7 +479,7 @@
           recentAudioDeltas.set(key,now);
           if(recentAudioDeltas.size>400)recentAudioDeltas.delete(recentAudioDeltas.keys().next().value);
           responseActive=true; if(rid)activeResponseId=rid;
-          setState("speaking","CAD Nexus speaking");playPCM16(m.delta);
+          setState("speaking","Jarvis speaking");playPCM16(m.delta);
         }
         else if(m.type==="response.output_audio.done"||m.type==="response.audio.done"){
           /* Do NOT reopen mic yet: queued playback may still be sounding. response.done + tail gate handles it. */
@@ -478,7 +497,7 @@
           try{ws.send(JSON.stringify({type:"input_audio_buffer.clear"}));}catch(err){} /* drop any echo buffered */
           const waitMs=Math.max(0,micGateUntil-Date.now());
           setTimeout(()=>{ if(ws&&ws.readyState===1&&!responseActive){
-            setState("listening","Listening… talk to CAD Nexus · tap mic to stop");
+            setState("listening","Listening… talk to Jarvis · tap mic to stop");
             if(pendingResponseText){const t=pendingResponseText;pendingResponseText="";sendRealtimeText(t);}
             else if(pendingFollowup){pendingFollowup=false;responseActive=true;ws.send(JSON.stringify({type:"response.create"}));}
           }},waitMs);
@@ -516,7 +535,7 @@
     }catch(e){
       connecting=false; teardownSocket(); tokenFails++;
       if(liveWanted&&tokenFails<4){scheduleReconnect();return true;}
-      if(liveWanted){tokenFails=0;await fallbackListen("CAD Nexus unavailable",true);return true;}
+      if(liveWanted){tokenFails=0;await fallbackListen("Jarvis unavailable",true);return true;}
       return false;
     }
   }
@@ -532,8 +551,8 @@
       showHeard(""); stopLive(); return;
     }
     converse=true; liveWanted=true; lastFallback=false; tokenFails=0; reconnectDelay=800;
-    setState("connecting","Connecting to CAD Nexus…"); /* acknowledge tap instantly */
-    if(!cfg.grokWorkerUrl){ await fallbackListen("CAD Nexus setup needed"); return; }
+    setState("connecting","Connecting to Jarvis…"); /* acknowledge tap instantly */
+    if(!cfg.grokWorkerUrl){ await fallbackListen("Jarvis setup needed"); return; }
     await startLive();
   }
   async function sendText(text){

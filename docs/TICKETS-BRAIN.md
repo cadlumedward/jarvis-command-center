@@ -1,33 +1,16 @@
-# CAD Nexus Tickets → Brain (LIVE 2026-12-26)
+# Jarvis tickets → Muse Brain
 
-Voice/text flag/command in CAD Nexus creates ticket **CI00001, CI00002, …**
-sequential, routed to the right agent pipeline, auto-submitted to Worker
-`POST /tickets`, written into Brain 00 as `CIxxxxx.md`. Agents check/respond
-at 05:00 / 09:30 / 12:30 / 22:30 / 23:30 PH blocks. Export/Copy fallback stays.
+New ticket IDs are allocated by Apps Script under a lock, starting after the current highest ID. CI00001–CI00005 are never reused. An existing file is never overwritten by a create. Updates append history and keep the stored lane.
 
-## Live route (verified 2026-12-26 ~01:46 PH)
-CAD Nexus (voice/text) → Cloudflare Worker `cadlum-grok-voice` `POST /tickets`
-→ Apps Script `cadlum-ticket-writer` web app (Execute as owner, Anyone,
-shared-token validated in script) → Drive Brain 00 Index & Master Map
-(folder `1Yiy7i4_IAsAtpdAqJZj8ebboC2F1DkZo`) `CIxxxxx.md`, duplicate-safe.
+`GET /tickets/events` reads `_TICKET_INDEX.json`. Run `rebuildTicketIndex()` once after deploying the script, then deploy a new Apps Script version.
 
-- Worker health: `https://cadlum-grok-voice.cadlume.workers.dev/health`
-  → `{"ok":true,"grokConfigured":true,"driveConfigured":true}`
-- Proof ticket: **CI00003** [open] P2 voice-ticket test, Source: voice,
-  Created 2026-12-26 01:45 PH, file `CI00003.md` in Brain 00 verified by listing + read.
-- Edward authorized the Apps Script Drive access himself (phone Yes + Allow).
-  No Google service-account key copy needed; that path is retired.
+Duplicate open commands are shown back to Edward instead of creating a second ticket. Void needs a reason. Files are never deleted.
 
-## Worker secrets (Cloudflare only, never repo/chat/Brain)
-- `XAI_API_KEY` — voice backend
-- `BRAIN_TICKET_WEBHOOK` — Apps Script web-app URL
-- `BRAIN_TICKET_TOKEN` — shared token, must match script property
-- Optional: `TICKET_WRITE_TOKEN`, var `BRAIN_TICKETS_FOLDER_ID`, `ALLOWED_ORIGIN`
+## Auth
+Origin is not authentication. After redeploy, ticket reads and writes need header `X-Cadlum-Owner-Token` matching Worker secret `OWNER_TOKEN` (or `TICKET_WRITE_TOKEN`). The Apps Script still checks `BRAIN_TICKET_TOKEN`.
 
-Repo `proxy/grok-worker.js` mirrors the live webhook route. If Worker code is
-ever re-pasted, keep the secrets above; do not re-add Google private-key secrets.
-
-## Security
-Origin check is not auth. Shared token lives only in Worker secret + Apps
-Script property. Add Cloudflare rate-limit/Access before heavy use.
-Never put webhook URL+token, keys, or staff emails in repo/chat/Brain.
+## Secrets (Worker only)
+- `XAI_API_KEY`
+- `BRAIN_TICKET_WEBHOOK`
+- `BRAIN_TICKET_TOKEN`
+- `OWNER_TOKEN`

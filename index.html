@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CAD Nexus</title>
+<title>Jarvis — AI Office</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230b1238'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%237dd3fc' stroke-width='4'/%3E%3C/svg%3E"/>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#00031a;color:#e6f2ff;font-family:Inter,system-ui,Arial,sans-serif;overflow-x:hidden}
 body:before{content:"";position:fixed;inset:0;background:radial-gradient(70% 55% at 50% 38%,#141b52 0,#00092f 45%,#00031a 78%);z-index:-2}
@@ -284,8 +285,8 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
 #starCanvas{width:100vw;height:100dvh}
 </style></head><body>
 <canvas id="starCanvas" aria-hidden="true"></canvas>
-<header><div class="logo">CAD <span>NEXUS</span></div></header>
-<nav id="tabs" aria-label="CAD Nexus tabs"></nav>
+<header><div class="logo">JARVIS <span>AI OFFICE</span></div></header>
+<nav id="tabs" aria-label="Jarvis AI Office tabs"></nav>
 <button id="tabToggle" type="button" aria-controls="tabs" aria-expanded="true" aria-label="Close tab menu" title="Close tabs ( [ )"><span class="chev" aria-hidden="true">‹</span></button>
 
 <main>
@@ -304,14 +305,14 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
     <div id="micResponse" aria-live="polite"></div>
      <div id="ttsStatus" aria-live="polite"></div>
      <button class="micAction" id="micHear" type="button">🔊 Hear reply</button>
-     <button class="micAction secondary" id="micStopSpeech" type="button">■ Stop Nexus</button>
+     <button class="micAction secondary" id="micStopSpeech" type="button">■ Stop Jarvis</button>
     <div id="micTranscript" aria-live="polite"></div>
     <div id="micFallback">
-      <input id="micText" type="text" placeholder="Type to Nexus…" autocomplete="off" aria-label="Type to Nexus">
-      <button class="micAction" id="micSend" type="button">Ask Nexus</button>
+      <input id="micText" type="text" placeholder="Type to Jarvis…" autocomplete="off" aria-label="Type to Nexus">
+      <button class="micAction" id="micSend" type="button">Ask Jarvis</button>
       <button class="micAction secondary" id="micSpeakDemo" type="button">▶ Speak demo</button>
     </div>
-    <button id="micBtn" type="button" aria-label="Tap to talk to Nexus" aria-pressed="false" title="Tap to talk">
+    <button id="micBtn" type="button" aria-label="Tap to talk to Jarvis" aria-pressed="false" title="Tap to talk">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>
     </button>
     <div id="micLabel">Tap to talk</div>
@@ -322,22 +323,22 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
 <section class="view" id="view-posting"><div class="cards">
   <div class="panel"><div class="label">Posting today · Dec 27</div><div class="big">8/8</div><div class="sub">Edward Pages evergreen live, image yes, warning none. Slots 11:30 AM / 8:00 PM PH. Never postpone posting.</div></div>
   <div class="panel"><div class="label">Backup Queue</div><div class="big">13/13</div><div class="sub">QA-approved evergreen graphics. Zero blank, zero text-only.</div></div>
-  <div class="panel"><div class="label">Native tagging</div><div class="big">QA</div><div class="sub">Shopee native tag only, exact/close variant, no manual links, no fake price.</div></div>
+  <div class="panel"><div class="label">Native tagging</div><div class="big">QA</div><div class="sub">Native Shopee tag only — exact product match (full title and same Shopee item ID). No close variants, no manual links, no fake prices.</div></div>
 </div></section>
 
 <section class="view" id="view-goals"><div class="cards">
-  <div class="panel"><div class="label">Edward affiliate goal · as of Dec 27</div><div class="big">≈₱1.1K latest week</div><div class="sub">Dec 19–25: 202 clicks · 15 orders · 17 items · ₱16.3K sales · ≈₱5.45/click · 7.4% conversion (rounded approx).</div><div class="sub" style="margin-top:8px">Confirmed cumulative: <b>₱307.50 / 6 orders · 0.31% of ₱100,000</b>. Latest week overlaps Dec 15–21, so it is <b>not added</b> to cumulative yet — no double-count. Exact cumulative updates on next non-overlapping screenshot.</div><div class="bar"><div class="fill" style="width:2%"></div></div></div>
+  <div class="panel"><div class="label">December 2026 affiliate progress</div><div class="big">1.41%</div><div class="sub">≈₱1,407.50 / ₱100,000 · 1.41% · 31 orders · through Dec 28, 2026 · NOT ON TRACK</div><div class="sub" style="margin-top:8px">Exact confirmed portion: <b>₱307.50 / 6 orders (Dec 8–21)</b>. Dec 19–25 overlaps and is never added. Dec 29–31 are unknown. January 2027 is a new month.</div><div class="bar"><div class="fill" style="width:1.41%"></div></div></div>
   <div class="panel"><div class="label">REM goal</div><div class="big">₱50K/mo</div><div class="sub">By Jun 2027. Edited ready 60, needs edit 86 (Dec 27 sync).</div></div>
   <div class="panel"><div class="label">Followers checkpoint</div><div class="big">108 → 400</div><div class="sub">Combined Budol by Jan 4, 2027. Conversion first, no burst growth.</div></div>
 </div></section>
 
 <section class="view" id="view-staff"><div class="cards">
-  <div class="panel"><div class="label">Payroll pending</div><div class="big">₱1,332.53</div><div class="sub">Julius ₱609.84 + Irizze ₱722.69. Maica/Mimipot Budol ₱0, REM unpaid separate. <span class="warn">Mark Paid held.</span> Staff resume Jan 3, 2027.</div></div>
+  <div class="panel"><div class="label">Payroll pending</div><div class="big">₱1,331.89</div><div class="sub">Reconciled workspace total. Mark Paid HELD on both workspaces. Edward pending $36.525. REM pending $10.95. Individual staff pay is not published.</div></div>
   <div class="panel"><div class="label">Uploads</div><div class="sub">
-    <div class="row"><span>Julius (Edward)</span><b>334</b></div>
-    <div class="row"><span>Irizze (Edward)</span><b>150</b></div>
-    <div class="row"><span>Mimipot (REM)</span><b>34 inspected</b></div>
-    <div class="row"><span>Maica (REM)</span><b>?</b></div></div></div>
+    <div class="row"><span>Julius (Edward) uploads</span><b>378</b></div>
+    <div class="row"><span>Irizze (Edward) uploads</span><b>162</b></div>
+    <div class="row"><span>Mimipot (REM) uploads</span><b>133</b></div>
+    <div class="row"><span>Maica (REM) uploads</span><b>37</b></div></div></div>
 </div></section>
 
 <section class="view" id="view-tickets"><div class="cards">
@@ -370,7 +371,7 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
 
 <section class="view" id="view-projects"><div class="cards">
   <div class="panel"><div class="label">Projects</div><div class="sub">
-    <div class="row"><span>Budol affiliate ₱100K · latest Dec 19–25 ≈₱1.1K / 202 clicks / 15 orders (overlap, not added)</span><b>₱307.50 confirmed / 6</b></div>
+    <div class="row"><span>Budol affiliate · December 2026 · affiliate commissions only</span><b>≈₱1,407.50 / 1.41%</b></div>
     <div class="row"><span>Ayessa Kids Prints</span><b>13 followers · 0 sales</b></div>
     <div class="row"><span>The Rental Partner PH</span><b>free launch</b></div>
     <div class="row"><span>Kwento ni Bituin at Kidlat</span><b>10 followers</b></div>
@@ -427,7 +428,7 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
   </div>
 
   <div class="rep-kpis">
-    <div class="rep-kpi"><div class="label">Cumulative commission (confirmed)</div><div class="big">₱307.50</div><div class="sub">6 orders · 0.31% of ₱100K · Dec 19–25 overlap not added</div></div>
+    <div class="rep-kpi"><div class="label">December 2026 affiliate progress</div><div class="big">≈₱1,407.50</div><div class="sub">31 orders · 1.41% of ₱100K · through Dec 28 · NOT ON TRACK</div></div>
     <div class="rep-kpi"><div class="label">Latest week Dec 19–25</div><div class="big">≈₱1.1K</div><div class="sub">202 clicks · 15 orders · ≈₱5.45/click · 7.4% conv. · rounded/approx</div></div>
     <div class="rep-kpi"><div class="label">Budol followers</div><div class="big">108</div><div class="sub">Dec 21 row · target 400 by Jan 4</div></div>
     <div class="rep-kpi"><div class="label">Tracker ready</div><div class="big">278</div><div class="sub">of 933 · Needs 537 · Dec 26–27</div></div>
@@ -486,7 +487,7 @@ nav,.view:not(#view-main),#tabToggle{will-change:auto!important}
     </div>
     <div class="rep-card">
       <div class="label">Payroll · aggregate only</div><h3>Pending by staff</h3>
-      <div class="rep-sub">Total ₱1,332.53. Maica/Mimipot Budol ₱0; REM unpaid is separate and amount is ?. Mark Paid held.</div>
+      <div class="rep-sub">Workspace totals only. Reconciled ₱1,331.89 held. Individual staff earnings are not published.</div>
       <div id="repPayrollChart"></div>
     </div>
   </div>
@@ -516,6 +517,7 @@ document.querySelectorAll('.view:not(#view-main)').forEach(v=>{
  c.onclick=()=>showTab('main');v.prepend(c);
 });
 window.NexusShowTab=showTab;
+if(location.hash){const id=location.hash.slice(1); if(document.getElementById('view-'+id)) showTab(id);}
 
 const STATES={
  IDLE:{dir:0,speed:.68,color:'#818cf8',label:'Calm idle. Original circuits continuously flow in and out; eyes and shoulders breathe.',tilt:0,scale:1,eye:4.5},
@@ -566,7 +568,7 @@ function clearDemoTimer(){if(demoTimer){clearTimeout(demoTimer);demoTimer=null;}
 function stopSpeechVisual(reason){speechActive=false;speechPaused=false;document.getElementById('speechPauseBtn').textContent='Pause speech';setState('IDLE');demoNote('Speech '+reason+' — speaking gestures/eye-circuit energy stopped. Returned to Idle. GLB required for articulated narrator hands.');}
 function startSpeechDemo(){
  clearDemoTimer();const seq=++demoSeq;demoNote(DEMOS.SPEECH.note);
- const text='Nexus online. Posting is protected, tickets are synced, and the circuit network is live.';
+ const text='Nexus online. Posting is protected, ticket sync is checked separately, and the circuit network is live.';
  if('speechSynthesis' in window){
   suppressSpeechEnd=true;speechSynthesis.cancel();suppressSpeechEnd=false;
   const u=new SpeechSynthesisUtterance(text);u.rate=1;speechActive=true;speechPaused=false;
@@ -776,7 +778,7 @@ requestAnimationFrame(frame);
  function setListening(on,note){
   listening=on;btn.classList.toggle('listening',on);
   btn.setAttribute('aria-pressed',on?'true':'false');
-  btn.setAttribute('aria-label',on?'Stop listening':'Tap to talk to Nexus');
+  btn.setAttribute('aria-label',on?'Stop listening':'Tap to talk to Jarvis');
   label.textContent=on?'In call · listening… tap mic to end call':(callActive?'In call · tap mic to end call':'Tap to talk');
   if(note!==undefined)transcript.textContent=note;
  }
@@ -864,7 +866,7 @@ requestAnimationFrame(frame);
    const v=pickVoice();if(v)u.voice=v;
    let started=false,settled=false;
    u.onstart=()=>{if(seq!==activeUtteranceId)return;started=true;speakingNow=true;btn.classList.add('speaking');label.textContent='Nexus speaking…';
-    setTtsStatus('🔊 Nexus speaking… tap mic or Stop Nexus');setState('SPEAKING','Nexus reply');log('Nexus speaking (attempt '+attempt+'); recognition fully off');};
+    setTtsStatus('🔊 Nexus speaking… tap mic or Stop Jarvis');setState('SPEAKING','Nexus reply');log('Nexus speaking (attempt '+attempt+'); recognition fully off');};
    u.onend=()=>{if(seq!==activeUtteranceId)return;stopBargeIn();settled=true;speakingNow=false;currentUtterance=null;btn.classList.remove('speaking');label.textContent=callActive?'In call · listening soon… tap mic to end call':'Tap to talk';
     finishSpeechGuard();setTtsStatus('');showHearButton(false);setState(callActive?'LISTENING':'IDLE');log('Nexus finished speaking → 1500ms echo guard, then resume listening');scheduleResume(1500);};
    u.onerror=e=>{
@@ -876,7 +878,7 @@ requestAnimationFrame(frame);
     showHearButton(true);showFallback(false);
    };
    setState('SPEAKING','Nexus reply');btn.classList.add('speaking');label.textContent='Nexus speaking… tap mic to stop';
-   setTtsStatus(attempt>1?'Voice retry…':'🔊 Nexus speaking… tap mic or Stop Nexus');
+   setTtsStatus(attempt>1?'Voice retry…':'🔊 Nexus speaking… tap mic or Stop Jarvis');
    try{speechSynthesis.speak(u);}catch(e){log('TTS speak threw: '+e.message);}
    /* Dropped-utterance watchdog: no onstart + nothing speaking/pending.
       Retry ONCE with a FRESH utterance (re-speaking the same one is invalid). */
@@ -894,17 +896,17 @@ requestAnimationFrame(frame);
   const q=(raw||'').trim(),low=q.toLowerCase();
   if(!q)return 'I did not catch that, Edward. Please say it again, or type it below.';
   if(/\b(hi|hello|hey|kamusta|kumusta|musta)\b/.test(low))
-   return 'Hello Edward. Nexus online. Posting is protected, tickets are synced, and I am listening.';
+   return 'Hello Edward. Nexus online. I only cover the AI Office projects. Ticket sync is checked separately.';
   if(/posting|post|slot|facebook|page/.test(low))
-   return 'Posting status: eight Edward Pages are live today. Next slots are eleven thirty A M and eight P M Philippine time. Never postpone posting.';
+   return 'Ask about one project. Last completed posting day is December 31, fourteen of eighteen. January 1 is scheduled, not confirmed live.';
   if(/ticket|ci0|task/.test(low))
-   return 'Tickets: fifty six total. Thirty done, sixteen open, three blocked. Standing rules C I zero zero zero four two and C I zero zero zero four four stay open.';
+   return 'Ticket counts stay unverified until Brain sync succeeds. Fifty-two active-history tickets, CI00006 through CI00057.';
   if(/report|sales|shopee|commission|click|order|goal|100/.test(low))
-   return 'Latest Shopee, December nineteen to twenty five: two hundred two clicks, fifteen orders, about one thousand one hundred pesos estimated commission. That is about five pesos forty five per click.';
+   return 'December 2026 affiliate progress is about 1,407 pesos 50, 1.41 percent, 31 orders, through December 28, not on track.';
   if(/staff|payroll|salary|julius|irizze/.test(low))
-   return 'Staff resume January three. Payroll pending is one thousand three hundred thirty two pesos fifty three. Mark Paid stays held until you approve.';
+   return 'Payroll reconciled total is 1,331 pesos 89. Mark Paid is held. Individual pay is not published.';
   if(/who are you|your name|nexus/.test(low))
-   return 'I am Nexus, your CAD Nexus command center. I watch posting, tickets, reports, and your Pages.';
+   return 'I am Jarvis, the AI Office command center.';
   if(/thank|salamat/.test(low))return 'You are welcome, Edward. I will keep the system moving.';
   if(/time|oras/.test(low))return 'Philippine time now is '+new Date().toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})+'.';
   if(/date|today|anong araw/.test(low))return 'Today is '+new Date().toLocaleDateString('en-PH',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'.';
@@ -945,7 +947,7 @@ requestAnimationFrame(frame);
  function stopBargeIn(){if(bargeRec){const r=bargeRec;bargeRec=null;r.onresult=null;r.onerror=null;r.onend=null;try{r.stop();}catch(e){}}}
  function startBargeIn(){
   /* Disabled by design: a live recognizer during TTS hears Nexus itself and
-     loops. Barge-in is tap mic / Stop Nexus while speaking; call stays open. */
+     loops. Barge-in is tap mic / Stop Jarvis while speaking; call stays open. */
   stopBargeIn();
  }
  function scheduleResume(delay){
@@ -1052,7 +1054,7 @@ requestAnimationFrame(frame);
  });
  sendBtn.addEventListener('click',()=>{
   const text=textInput.value.trim();
-  if(!text){transcript.textContent='Type a message first, then tap Ask Nexus.';textInput.focus();return;}
+  if(!text){transcript.textContent='Type a message first, then tap Ask Jarvis.';textInput.focus();return;}
   textInput.value='';primeTTS();answer(text);
  });
  textInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendBtn.click();}});
@@ -1081,7 +1083,9 @@ setState('IDLE');
  const WEEKS=[
   {id:'dec8',label:'Dec 8–14',commission:16.70,clicks:null,orders:3,followers:null,views:null,ready:null,needs:null,posted:null},
   {id:'dec15',label:'Dec 15–21',commission:290.80,clicks:163,orders:3,followers:108,views:null,ready:null,needs:null,posted:null},
-  {id:'dec19',label:'Dec 19–25≈',commission:1100,clicks:202,orders:15,followers:null,views:20693,ready:278,needs:537,posted:59}
+  {id:'dec19',label:'Dec 19–25 overlap',commission:1100,clicks:202,orders:15,followers:null,views:20693,ready:278,needs:537,posted:59},
+  {id:'dec22',label:'Dec 22–28',commission:1100,clicks:259,orders:25,followers:114,views:null,ready:null,needs:null,posted:81},
+  {id:'dec29',label:'Dec 29–31',commission:null,clicks:null,orders:null,followers:null,views:null,ready:null,needs:null,posted:null}
  ];
  const C={violet:'#a78bfa',blue:'#38bdf8',pink:'#e879f9',teal:'#5eead4',amber:'#fbbf24',indigo:'#818cf8',rose:'#fb7185',slate:'#64748b'};
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1127,20 +1131,20 @@ setState('IDLE');
  pieChart($('repEdwardUploadsPie'),[{label:'Approved',value:531,color:C.teal},{label:'Rejected',value:31,color:C.rose},{label:'Duplicate',value:23,color:C.amber}]);
  pieChart($('repRemUploadsPie'),[{label:'Approved',value:146,color:C.teal},{label:'Rejected',value:12,color:C.rose},{label:'Duplicate',value:12,color:C.amber}]);
  hBarChart($('repPagesChart'),[
-  {label:'TalyerBudol',value:41,color:C.pink},{label:'Rental Partner',value:28,color:C.blue},{label:'BahayBudol',value:26,color:C.teal},
-  {label:'GadgetBudol',value:25,color:C.violet},{label:'RegaloBudol',value:16,color:C.amber},{label:'Ayessa',value:13,color:C.rose},
-  {label:'Kusina (REM)',value:12,color:C.indigo},{label:'Kwento',value:10,color:C.blue},{label:'Beauty (REM)',value:0,color:C.slate},{label:'Pet (REM)',value:0,color:C.slate}
+  {label:'TalyerBudol',value:43,color:C.pink},{label:'Rental Partner',value:28,color:C.blue},{label:'BahayBudol',value:28,color:C.teal},
+  {label:'GadgetBudol',value:27,color:C.violet},{label:'RegaloBudol',value:16,color:C.amber},{label:'Ayessa',value:13,color:C.rose},
+  {label:'Kusina (REM)',value:12,color:C.indigo},{label:'Kwento',value:10,color:C.blue},{label:'Beauty (REM)',value:2,color:C.slate},{label:'Pet (REM)',value:0,color:C.slate}
  ],num);
  hBarChart($('repStaffChart'),[
-  {label:'Julius',value:334,color:C.blue},{label:'Irizze',value:150,color:C.violet},{label:'Mimipot',value:34,color:C.pink},{label:'Maica',value:null,color:C.slate}
+  {label:'Julius uploads',value:378,color:C.blue},{label:'Irizze uploads',value:162,color:C.violet},{label:'Mimipot uploads',value:133,color:C.pink},{label:'Maica uploads',value:37,color:C.slate}
  ],num);
  hBarChart($('repPayrollChart'),[
-  {label:'Irizze',value:722.69,color:C.violet},{label:'Julius',value:609.84,color:C.blue},{label:'Maica (Budol)',value:0,color:C.slate},{label:'Mimipot (Budol)',value:0,color:C.slate}
- ],money);
+  {label:'Edward workspace pending USD',value:36.525,color:C.violet},{label:'REM workspace pending USD',value:10.95,color:C.blue}
+ ],v=>'$'+Number(v).toFixed(2));
 
  const selA=$('repWeekA'),selB=$('repWeekB');
  WEEKS.forEach(w=>{selA.add(new Option(w.label,w.id));selB.add(new Option(w.label,w.id))});
- selA.value='dec15';selB.value='dec19';
+ selA.value='dec22';selB.value='dec19';
  const METRICS=[
   ['Commission','commission',money],['Clicks','clicks',num],['Orders','orders',num],
   ['₱ / click',null,w=>w.commission!=null&&w.clicks?'₱'+(w.commission/w.clicks).toFixed(2):'?'],
@@ -1226,8 +1230,12 @@ input.addEventListener('change',async()=>{
  window.NexusTabs={open:()=>{open=true;apply(open,true)},close:()=>{open=false;apply(open,true)},toggle:()=>{open=!open;apply(open,true)},isOpen:()=>open};
 })();
 </script>
-<script src="data/config.js?v=3"></script>
-<script src="js/grok-voice.js?v=30"></script>
+<script src="data/config.js?v=4"></script>
+<script src="data/snapshot.js?v=10"></script>
+<script src="data/registry.js?v=1"></script>
+<script src="js/tickets.js?v=1"></script>
+<script src="js/grok-voice.js?v=31"></script>
+<script src="js/office.js?v=1"></script>
 <script>
 (function(){
   const responseEl=document.getElementById("micResponse");
